@@ -5,12 +5,12 @@ import type { Model, ModelState, ProgressCallback } from "./modelTypes";
 
 /** The lifecycle every transformers.js model shares: cache check, one shared load, progress and cleanup. */
 export abstract class TransformersModel<Session> implements Model<Session> {
-    private static gpuAnswer: Promise<boolean> | null = null;
+    private static gpuCheck: Promise<boolean> | null = null; // shared by all models
 
     private _state: ModelState = "unknown";
     private sharedLoad: Promise<Session> | null = null; // started by the first load(); later calls wait for it
     private progressListeners = new Set<ProgressCallback>(); // onProgress of every load() call still waiting
-    protected onGpu: boolean | null = null; // decided once by hasGpuAdapter()
+    protected useGpu: boolean | null = null; // null until we've checked
     protected loadedModels: PreTrainedModel[] = []; // model files in memory; unload() frees them
 
     // Progress of the current load, reset when it starts.
@@ -31,11 +31,14 @@ export abstract class TransformersModel<Session> implements Model<Session> {
     /** Startup only: looks in the browser cache to replace "unknown" with "downloaded" or "not-downloaded". */
     async checkState(): Promise<ModelState> {
         if (this._state === "unknown") {
+            let cached = false;
             try {
-                this._state = (await this.modelFilesInBrowserCache()) ? "downloaded" : "not-downloaded";
+                cached = await this.modelFilesInBrowserCache();
             } catch {
-                this._state = "not-downloaded"; // e.g. offline before the model's config.json was ever downloaded
+                // e.g. offline before config.json was ever downloaded: counts as not cached
             }
+            // load() may have moved the state on while we were looking.
+            if (this._state === "unknown") this._state = cached ? "downloaded" : "not-downloaded";
         }
         return this._state;
     }
@@ -49,7 +52,7 @@ export abstract class TransformersModel<Session> implements Model<Session> {
             this._state = "ready";
             return session;
         } catch (error) {
-            this.sharedLoad = null; // so the next load() starts over
+            this.sharedLoad = null; // lets load() try again (an ONNX Runtime failure still needs a page restart)
             this._state = "error";
             await this.unload(); // a failed load may have loaded some files already
             throw error;
@@ -59,13 +62,18 @@ export abstract class TransformersModel<Session> implements Model<Session> {
     }
 
     protected async runsOnGpu(): Promise<boolean> {
-        this.onGpu ??= await TransformersModel.machineHasGpu();
-        return this.onGpu;
+        this.useGpu ??= await TransformersModel.machineHasGpu();
+        return this.useGpu;
     }
 
     /** Asked once for all models, because the answer also fixes ONNX Runtime's build for the whole page. */
     private static machineHasGpu(): Promise<boolean> {
-        return (TransformersModel.gpuAnswer ??= hasGpuAdapter());
+        if (!TransformersModel.gpuCheck) {
+            TransformersModel.gpuCheck = hasGpuAdapter();
+            // Forget a failed check, so the next call tries again.
+            TransformersModel.gpuCheck.catch(() => (TransformersModel.gpuCheck = null));
+        }
+        return TransformersModel.gpuCheck;
     }
 
     /** Downloads any missing model files, then loads the model into memory. */
@@ -80,10 +88,10 @@ export abstract class TransformersModel<Session> implements Model<Session> {
         return this.createSession();
     }
 
-    /** Frees every loaded model file. Private: only for a failed load, since a working session needs them. */
+    /** Frees the model files after a failed load (a working session still needs them). */
     private async unload(): Promise<void> {
         const models = this.loadedModels;
-        this.loadedModels = []; // cleared first: every waiting load() caller calls this
+        this.loadedModels = []; // emptied first, because every waiting load() call runs this
         await Promise.all(models.map((model) => model.dispose()));
     }
 

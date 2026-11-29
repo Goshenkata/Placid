@@ -38,12 +38,12 @@ export class D1OmniModel extends TransformersModel<D1OmniSession> {
         return true;
     }
 
-    /** A real GPU runs d1's full model, one file, on WebGPU. */
+    /** GPU: d1's full model in one file. */
     private fullModelFile() {
         return { name: "model", dtype: this.dtype };
     }
 
-    /** CPU: d1's embedding (token ids -> vectors), then the rest of the model. The embedding is fp16: its q4 version uses an operator the CPU backend lacks. */
+    /** CPU: d1's embedding (token ids -> vectors) and the rest; fp16 because the default runtime can't run a q4 embedding. */
     private splitModelFiles() {
         return [
             { name: "embed_tokens", dtype: "fp16" as const },
@@ -66,14 +66,14 @@ export class D1OmniModel extends TransformersModel<D1OmniSession> {
         );
     }
 
-    /** GPU if there is one; if loading there fails, the CPU instead. */
+    /** GPU, else CPU (in browsers that CPU retry currently fails too, because of a transformers.js bug). */
     private async loadForward(config: PretrainedConfig): Promise<D1Forward> {
         if (await this.runsOnGpu()) {
             try {
                 return await this.loadFullModel(config);
             } catch (error) {
                 console.warn("d1 failed to load on WebGPU, using the CPU:", error);
-                this.onGpu = false; // from now on we use the split files, checkState() included
+                this.useGpu = false; // from now on we use the split files, checkState() included
             }
         }
         return this.loadSplitModel(config);

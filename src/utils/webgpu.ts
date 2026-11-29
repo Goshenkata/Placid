@@ -2,6 +2,7 @@
 export async function hasGpuAdapter(): Promise<boolean> {
     const gpu = globalThis.navigator?.gpu;
     // Asked twice: the first request right after the browser starts can come back empty.
-    const adapter = (await gpu?.requestAdapter()) ?? (await gpu?.requestAdapter());
+    let adapter = await gpu?.requestAdapter();
+    if (!adapter) adapter = await gpu?.requestAdapter();
     return adapter != null && !adapter.info.isFallbackAdapter;
 }

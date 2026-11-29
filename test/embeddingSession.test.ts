@@ -33,7 +33,7 @@ test("each rule and text is embedded only once", async () => {
     assert.equal(model.seen.length, 5); // 3 texts + 2 rules
 });
 
-test("a failed embedding is tried again", async () => {
+test("a failed embedding isn't cached", async () => {
     const working = fakeModel();
     let fail = true;
     const session = new EmbeddingSession(

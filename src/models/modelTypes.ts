@@ -16,7 +16,7 @@ export type Model<Session> = {
     load(onProgress?: ProgressCallback): Promise<Session>;   // downloads first if needed; concurrent calls share one load
 };
 
-/** A loaded model that scores a text against a rule. One session handles any number of rules. */
+/** A loaded model that scores texts against rules, as many rules as you like per session. */
 export type ScoringSession = {
     score(text: string, rule: string): Promise<number>; // higher = better match; the scale depends on the model
 };

@@ -57,9 +57,9 @@ export class D1OmniSession implements ScoringSession {
         }
     }
 
-    /** d1's P(yes), 0 to 1, with `rule` as its yes/no question. Throws if the rule or text is too long. */
+    /** d1's P(yes), 0 to 1, for `rule` asked as a yes/no question; throws if either input is too long. */
     async score(text: string, rule: string): Promise<number> {
-        const questionTokens = this.tokenize(rule);
+        const questionTokens = this.tokenize(rule); // d1 calls the rule a "question"
         const textTokens = this.tokenize(text);
         const maxTextTokens = this.maxLength - this.fixedTokenCount - questionTokens.length;
         if (questionTokens.length > D1OmniSession.QUESTION_MAX_TOKENS) {
