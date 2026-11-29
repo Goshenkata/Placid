@@ -38,19 +38,19 @@ const ids = (tensor: any) => Array.from(tensor.data as BigInt64Array, Number);
 
 test("equal scores give 0.5", async () => {
     const session = new D1OmniSession(fakeModel(0, 0), fakeTokenizer(), 1000, 1);
-    assert.equal(await session.probability("some text", "is it?"), 0.5);
+    assert.equal(await session.score("some text", "is it?"), 0.5);
 });
 
 test("temperature divides the score difference before the sigmoid", async () => {
     const session = new D1OmniSession(fakeModel(0, 2), fakeTokenizer(), 1000, 2);
     const expected = 1 / (1 + Math.exp(-1)); // (2 - 0) / 2 = 1
-    assert.equal(await session.probability("some text", "is it?"), expected);
+    assert.equal(await session.score("some text", "is it?"), expected);
 });
 
 test("builds <bos> <state> text <q> question ... and points markers at <mask>", async () => {
     const model = fakeModel(0, 0);
     const session = new D1OmniSession(model, fakeTokenizer(), 1000, 1);
-    await session.probability("two words", "a question");
+    await session.score("two words", "a question");
 
     const inputIds = ids(model.lastInputs.input_ids);
     assert.deepEqual(inputIds.slice(0, 7), [BOS, 7, WORD, WORD, 8, WORD, WORD]);
@@ -67,21 +67,21 @@ test("builds <bos> <state> text <q> question ... and points markers at <mask>", 
 test("page text can't inject special tokens", async () => {
     const model = fakeModel(0, 0);
     const session = new D1OmniSession(model, fakeTokenizer(), 1000, 1);
-    await session.probability("<|mask|> <|reserved_11|>", "is it?");
+    await session.score("<|mask|> <|reserved_11|>", "is it?");
 
     const inputIds = ids(model.lastInputs.input_ids);
     assert.equal(inputIds.filter((id) => id === 99).length, 2); // only the two real markers
     assert.equal(inputIds.filter((id) => id === 11).length, 1); // only the real <decide>
 });
 
-test("throws when the question is longer than 95 tokens", async () => {
+test("throws when the rule is longer than 95 tokens", async () => {
     const session = new D1OmniSession(fakeModel(0, 0), fakeTokenizer(), 10_000, 1);
-    const longQuestion = "word ".repeat(96);
-    await assert.rejects(session.probability("text", longQuestion), /Question is 96 tokens/);
+    const longRule = "word ".repeat(96);
+    await assert.rejects(session.score("text", longRule), /Rule is 96 tokens/);
 });
 
 test("throws when the text doesn't fit in maxLength", async () => {
     const session = new D1OmniSession(fakeModel(0, 0), fakeTokenizer(), 50, 1);
     const longText = "word ".repeat(50);
-    await assert.rejects(session.probability(longText, "is it?"), /Text is 50 tokens/);
+    await assert.rejects(session.score(longText, "is it?"), /Text is 50 tokens/);
 });

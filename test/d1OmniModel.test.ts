@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { D1OmniModel } from "../src/models/discriminative/d1OmniModel.ts";
 
 // These tests replace the private download/cache methods, so nothing touches the network or GPU.
-const fakeSession = { probability: async () => 0.5 };
+const fakeSession = { score: async () => 0.5 };
 
 test("checkState replaces unknown with what's in the cache", async () => {
     const cached: any = new D1OmniModel();
