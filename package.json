@@ -4,6 +4,9 @@
   "description": "Browser extension for context filtering with AI",
   "private": true,
   "type": "module",
+  "engines": {
+    "npm": ">=12"
+  },
   "scripts": {
     "bundle": "esbuild src/background.ts src/content.ts --bundle --format=iife --target=es2022 --outdir=dist",
     "build": "tsc && npm run bundle",
@@ -17,5 +20,8 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2"
+  },
+  "patchedDependencies": {
+    "@huggingface/transformers@4.3.2": "patches/@huggingface/transformers@4.3.2.patch"
   }
 }
