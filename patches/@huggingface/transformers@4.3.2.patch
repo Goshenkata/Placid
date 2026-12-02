@@ -1,0 +1,29 @@
+--- a/dist/transformers.web.js	
++++ b/dist/transformers.web.js	
+@@ -8707,16 +8707,24 @@
+     // Set default log severity level, but allow overriding through session options
+     logSeverityLevel,
+     ...session_options
+   });
+-  const session = await (apis.IS_WEB_ENV ? webInitChain = webInitChain.then(load) : load());
++  const session = await (apis.IS_WEB_ENV ? serializeOn(webInitChain, load, (next) => webInitChain = next) : load());
+   session.config = session_config;
+   return session;
+ }
++// Placid patch, from upstream PR #1780: the stored chain never rejects, so one failure can't fail every later call.
++function serializeOn(chain, fn, setChain) {
++  const result = chain.then(fn);
++  const noop = () => {
++  };
++  setChain(result.then(noop, noop));
++  return result;
++}
+ var webInferenceChain = Promise.resolve();
+ async function runInferenceSession(session, ortFeed) {
+   const run = () => session.run(ortFeed);
+-  return apis.IS_WEB_ENV ? webInferenceChain = webInferenceChain.then(run) : run();
++  return apis.IS_WEB_ENV ? serializeOn(webInferenceChain, run, (next) => webInferenceChain = next) : run();
+ }
+ function isONNXTensor(x) {
+   return x instanceof ONNX.Tensor;
+ }
