@@ -1,3 +1,4 @@
+/** Article content passed to a classifier. */
 export interface Article {
     id: string;
     title: string;
@@ -9,4 +10,8 @@ export interface ClassificationResult {
     shouldHide: boolean;
     /** Included only when the model provides a numeric score. */
     confidence?: number;
+}
+
+export interface IClassifier {
+    classify(filterPrompt: string, articles: readonly Article[]): Promise<ClassificationResult[]>;
 }
