@@ -20,3 +20,15 @@ export type Model<Session> = {
 export type ProbabilitySession = {
     probability(text: string, question: string): Promise<number>; // P(yes) for the question about the text, 0 to 1
 };
+
+export interface LlmMessage {
+    role: 'system' | 'user';
+    content: string;
+}
+
+export type LlmCompletion = (messages: LlmMessage[]) => Promise<string>;
+
+export type LlmSession = {
+    complete: LlmCompletion;
+    dispose(): Promise<void>;
+};
