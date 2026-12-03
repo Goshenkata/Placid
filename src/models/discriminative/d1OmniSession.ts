@@ -1,11 +1,11 @@
 import { PreTrainedTokenizer, Tensor } from "@huggingface/transformers";
-import type { ProbabilitySession } from "../modelTypes";
+import type { ScoringSession } from "../modelTypes";
 
 /** Runs d1 once: its named input tensors in, one score per option (`logits`) out. */
 export type D1Forward = (inputs: Record<string, Tensor>) => Promise<{ logits: Tensor }>;
 
-/** A loaded d1-omni-600M that answers yes/no questions about texts. Get one from D1OmniModel.load(). */
-export class D1OmniSession implements ProbabilitySession {
+/** A loaded d1-omni-600M that scores texts against rules. Get one from D1OmniModel.load(). */
+export class D1OmniSession implements ScoringSession {
     /** Section markers d1 was trained on: <bos> <state> text <q> question <opt> <mask> option </opt> … <decide> */
     private static readonly TOKENS = {
         state: "<|reserved_7|>", // starts the text being judged ("state" in d1's terms)
@@ -57,16 +57,16 @@ export class D1OmniSession implements ProbabilitySession {
         }
     }
 
-    /** P(yes) for `question` about `text`, between 0 and 1. Throws if the question or text is too long. */
-    async probability(text: string, question: string): Promise<number> {
-        const questionTokens = this.tokenize(question);
+    /** d1's P(yes), 0 to 1, with `rule` as its yes/no question. Throws if the rule or text is too long. */
+    async score(text: string, rule: string): Promise<number> {
+        const questionTokens = this.tokenize(rule);
         const textTokens = this.tokenize(text);
         const maxTextTokens = this.maxLength - this.fixedTokenCount - questionTokens.length;
         if (questionTokens.length > D1OmniSession.QUESTION_MAX_TOKENS) {
-            throw new Error(`Question is ${questionTokens.length} tokens; d1 accepts at most ${D1OmniSession.QUESTION_MAX_TOKENS}.`);
+            throw new Error(`Rule is ${questionTokens.length} tokens; d1 accepts at most ${D1OmniSession.QUESTION_MAX_TOKENS}.`);
         }
         if (textTokens.length > maxTextTokens) {
-            throw new Error(`Text is ${textTokens.length} tokens; d1 accepts at most ${maxTextTokens} with this question.`);
+            throw new Error(`Text is ${textTokens.length} tokens; d1 accepts at most ${maxTextTokens} with this rule.`);
         }
 
         const { ids, markers } = this.encode(textTokens, questionTokens);
