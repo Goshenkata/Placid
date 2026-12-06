@@ -11,12 +11,17 @@
     "bundle": "esbuild src/background.ts src/content.ts --bundle --format=iife --target=es2022 --outdir=dist",
     "build": "tsc && npm run bundle",
     "watch": "npm run bundle -- --watch",
-    "test": "node --test --experimental-test-module-mocks test/*.test.ts"
+    "test": "node --test --experimental-test-module-mocks test/*.test.ts",
+    "lint": "eslint ."
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/chrome": "^0.3.7",
     "esbuild": "^0.28.2",
-    "typescript": "^7.0.2"
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2"
