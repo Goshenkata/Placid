@@ -14,7 +14,7 @@ class FakeModel extends TransformersModel<string> {
 
 function fakeNavigator(requestAdapter: () => Promise<unknown>) {
     Object.defineProperty(globalThis, "navigator", { value: { gpu: { requestAdapter } }, configurable: true });
-    (TransformersModel as any).gpuCheck = null; // the check is shared by all models
+    (TransformersModel as unknown as { gpuCheck: Promise<boolean> | null }).gpuCheck = null; // the check is shared by all models
 }
 
 test("a failed GPU check is asked again on the next load", async () => {
@@ -30,7 +30,9 @@ test("a failed GPU check is asked again on the next load", async () => {
 
 test("a slow checkState doesn't overwrite the result of load", async () => {
     fakeNavigator(async () => null);
-    const model: any = new FakeModel();
+    const model = new FakeModel() as unknown as Pick<FakeModel, keyof FakeModel> & {
+        modelFilesInBrowserCache: () => Promise<boolean>;
+    };
     let finishSlowCheck = (_cached: boolean) => {};
     model.modelFilesInBrowserCache = () => new Promise<boolean>((resolve) => (finishSlowCheck = resolve));
     const check = model.checkState();

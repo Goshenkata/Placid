@@ -20,3 +20,15 @@ export type Model<Session> = {
 export type ScoringSession = {
     score(text: string, rule: string): Promise<number>; // higher = better match; the scale depends on the model
 };
+
+export interface LlmMessage {
+    role: 'system' | 'user';
+    content: string;
+}
+
+export type LlmCompletion = (messages: LlmMessage[]) => Promise<string>;
+
+export type LlmSession = {
+    complete: LlmCompletion;
+    dispose(): Promise<void>;
+};

@@ -1,3 +1,3 @@
 export type Pipeline = {
-    findToFilter(dom: any): any
+    findToFilter(dom: unknown): unknown
 }

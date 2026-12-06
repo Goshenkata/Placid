@@ -1,20 +1,30 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EmbeddingSession } from "../src/models/embedding/embeddingSession.ts";
+import type { PreTrainedTokenizer, Tensor } from "@huggingface/transformers";
+import { EmbeddingSession, type EmbeddingForward } from "../src/models/embedding/embeddingSession.ts";
 
 const TEXT = "title: none | text: ";
 const RULE = "task: search result | query: ";
 
+type FakeInputTensor = Tensor & { input: string };
+
 // Fake tokenizer: one token per word, and it keeps the input string for the fake model.
-const fakeTokenizer: any = (input: string) => ({ input_ids: { dims: [1, input.split(" ").length], input } });
+const fakeTokenizer = ((input: string) => ({
+    input_ids: { dims: [1, input.split(" ").length], input },
+})) as unknown as PreTrainedTokenizer;
 
 // Fake model: returns the vector listed for an input, or [1, 0], and remembers every input it got.
-function fakeModel(vectors: Record<string, number[]> = {}): any {
-    const model = async (inputs: any) => {
-        model.seen.push(inputs.input_ids.input);
-        return { sentence_embedding: { data: new Float32Array(vectors[inputs.input_ids.input] ?? [1, 0]) } };
-    };
-    model.seen = [] as string[];
+function fakeModel(vectors: Record<string, number[]> = {}): EmbeddingForward & { seen: string[] } {
+    const model: EmbeddingForward & { seen: string[] } = Object.assign(
+        async (inputs: Record<string, Tensor>) => {
+            const input = (inputs.input_ids as FakeInputTensor).input;
+            model.seen.push(input);
+            return {
+                sentence_embedding: { data: new Float32Array(vectors[input] ?? [1, 0]) } as unknown as Tensor,
+            };
+        },
+        { seen: [] as string[] },
+    );
     return model;
 }
 

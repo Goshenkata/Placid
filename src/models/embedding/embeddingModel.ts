@@ -43,10 +43,13 @@ export class EmbeddingModel extends TransformersModel<EmbeddingSession> {
     /** The repo's config.json minus vision and audio, so their files are never downloaded. */
     private async getModelRepoConfig(): Promise<PretrainedConfig> {
         if (!this.modelRepoConfig) {
-            const fromRepo = (await AutoConfig.from_pretrained(EmbeddingModel.REPO)) as any;
+            const fromRepo = (await AutoConfig.from_pretrained(EmbeddingModel.REPO)) as PretrainedConfig & {
+                vision_config: unknown;
+                audio_config: unknown;
+            };
             fromRepo.vision_config = null;
             fromRepo.audio_config = null;
-            this.modelRepoConfig = fromRepo as PretrainedConfig;
+            this.modelRepoConfig = fromRepo;
         }
         return this.modelRepoConfig;
     }

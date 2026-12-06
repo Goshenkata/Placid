@@ -1,23 +1,37 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { D1OmniModel } from "../src/models/discriminative/d1OmniModel.ts";
+import type { ScoringSession } from "../src/models/modelTypes.ts";
 
 // These tests replace the private download/cache methods, so nothing touches the network or GPU.
-const fakeSession = { score: async () => 0.5 };
+const fakeSession: ScoringSession = { score: async () => 0.5 };
+
+type TestableD1OmniModel = Pick<D1OmniModel, keyof D1OmniModel> & {
+    modelFilesInBrowserCache: () => Promise<boolean>;
+    downloadAndLoad: () => Promise<ScoringSession>;
+    progressListeners: Set<(percent: number) => void>;
+    needsDownload: boolean;
+    reportProgress: (file: string, info: object) => void;
+    loadedModels: Array<{ dispose: () => Promise<unknown> }>;
+};
+
+function createTestModel(): TestableD1OmniModel {
+    return new D1OmniModel() as unknown as TestableD1OmniModel;
+}
 
 test("checkState replaces unknown with what's in the cache", async () => {
-    const cached: any = new D1OmniModel();
+    const cached = createTestModel();
     cached.modelFilesInBrowserCache = async () => true;
     assert.equal(cached.state, "unknown");
     assert.equal(await cached.checkState(), "downloaded");
 
-    const notCached: any = new D1OmniModel();
+    const notCached = createTestModel();
     notCached.modelFilesInBrowserCache = async () => false;
     assert.equal(await notCached.checkState(), "not-downloaded");
 });
 
 test("concurrent load() calls share one load", async () => {
-    const model: any = new D1OmniModel();
+    const model = createTestModel();
     let loads = 0;
     model.downloadAndLoad = async () => {
         loads++;
@@ -32,7 +46,7 @@ test("concurrent load() calls share one load", async () => {
 });
 
 test("a failed load sets error, and the next load() tries again", async () => {
-    const model: any = new D1OmniModel();
+    const model = createTestModel();
     model.downloadAndLoad = async () => {
         throw new Error("network down");
     };
@@ -45,7 +59,7 @@ test("a failed load sets error, and the next load() tries again", async () => {
 });
 
 test("every waiting load() caller gets progress", async () => {
-    const model: any = new D1OmniModel();
+    const model = createTestModel();
     model.downloadAndLoad = async () => {
         await new Promise((resolve) => setTimeout(resolve, 0)); // real progress comes after a network wait
         for (const listener of model.progressListeners) listener(50); // what transformers.js's progress does
@@ -62,7 +76,7 @@ test("every waiting load() caller gets progress", async () => {
 });
 
 test("progress adds up the bytes of every file being loaded", () => {
-    const model: any = new D1OmniModel();
+    const model = createTestModel();
     const percents: number[] = [];
     model.progressListeners.add((percent: number) => percents.push(percent));
     model.needsDownload = true;
@@ -84,7 +98,7 @@ test("progress adds up the bytes of every file being loaded", () => {
 });
 
 test("checkState says not-downloaded when the cache check fails (offline)", async () => {
-    const model: any = new D1OmniModel();
+    const model = createTestModel();
     model.modelFilesInBrowserCache = async () => {
         throw new Error("fetch failed");
     };
@@ -92,7 +106,7 @@ test("checkState says not-downloaded when the cache check fails (offline)", asyn
 });
 
 test("a failed load frees the files it already loaded", async () => {
-    const model: any = new D1OmniModel();
+    const model = createTestModel();
     let disposed = 0;
     model.downloadAndLoad = async () => {
         model.loadedModels.push({ dispose: async () => disposed++ }); // one file loaded...
