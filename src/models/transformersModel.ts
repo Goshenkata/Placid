@@ -1,5 +1,5 @@
 import type { PreTrainedModel, ProgressInfo } from "@huggingface/transformers";
-import { useCpuRuntime } from "../utils/onnxRuntime.ts";
+import { configureOnnxRuntime } from "../utils/onnxRuntime.ts";
 import { hasGpuAdapter } from "../utils/webgpu.ts";
 import type { Model, ModelState, ProgressCallback } from "./modelTypes";
 
@@ -77,7 +77,7 @@ export abstract class TransformersModel<Session> implements Model<Session> {
     /** Downloads any missing model files, then loads the model into memory. */
     private async downloadAndLoad(): Promise<Session> {
         // Must happen before any model loads: the runtime can't be changed afterwards.
-        if (!(await TransformersModel.machineHasGpu())) useCpuRuntime();
+        configureOnnxRuntime(await TransformersModel.machineHasGpu());
 
         this.needsDownload = !(await this.modelFilesInBrowserCache());
         this.bytesPerFile.clear();
