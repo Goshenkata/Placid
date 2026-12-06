@@ -66,17 +66,9 @@ export class D1OmniModel extends TransformersModel<D1OmniSession> {
         );
     }
 
-    /** GPU, else CPU (in browsers that CPU retry currently fails too, because of a transformers.js bug). */
+    /** GPU if there is one, otherwise the CPU. */
     private async loadForward(config: PretrainedConfig): Promise<D1Forward> {
-        if (await this.runsOnGpu()) {
-            try {
-                return await this.loadFullModel(config);
-            } catch (error) {
-                console.warn("d1 failed to load on WebGPU, using the CPU:", error);
-                this.useGpu = false; // from now on we use the split files, checkState() included
-            }
-        }
-        return this.loadSplitModel(config);
+        return (await this.runsOnGpu()) ? this.loadFullModel(config) : this.loadSplitModel(config);
     }
 
     private async loadFullModel(config: PretrainedConfig): Promise<D1Forward> {

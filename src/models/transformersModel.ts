@@ -10,7 +10,6 @@ export abstract class TransformersModel<Session> implements Model<Session> {
     private _state: ModelState = "unknown";
     private sharedLoad: Promise<Session> | null = null; // started by the first load(); later calls wait for it
     private progressListeners = new Set<ProgressCallback>(); // onProgress of every load() call still waiting
-    protected useGpu: boolean | null = null; // null until we've checked
     protected loadedModels: PreTrainedModel[] = []; // model files in memory; unload() frees them
 
     // Progress of the current load, reset when it starts.
@@ -61,9 +60,8 @@ export abstract class TransformersModel<Session> implements Model<Session> {
         }
     }
 
-    protected async runsOnGpu(): Promise<boolean> {
-        this.useGpu ??= await TransformersModel.machineHasGpu();
-        return this.useGpu;
+    protected runsOnGpu(): Promise<boolean> {
+        return TransformersModel.machineHasGpu();
     }
 
     /** Asked once for all models, because the answer also fixes ONNX Runtime's build for the whole page. */
