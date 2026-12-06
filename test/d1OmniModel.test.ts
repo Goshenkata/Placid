@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { D1OmniModel } from "../src/models/discriminative/d1OmniModel.ts";
-import type { ProbabilitySession } from "../src/models/modelTypes.ts";
+import type { ScoringSession } from "../src/models/modelTypes.ts";
 
 // These tests replace the private download/cache methods, so nothing touches the network or GPU.
-const fakeSession: ProbabilitySession = { probability: async () => 0.5 };
+const fakeSession: ScoringSession = { score: async () => 0.5 };
 
 type TestableD1OmniModel = Pick<D1OmniModel, keyof D1OmniModel> & {
     modelFilesInBrowserCache: () => Promise<boolean>;
-    downloadAndLoad: () => Promise<ProbabilitySession>;
+    downloadAndLoad: () => Promise<ScoringSession>;
     progressListeners: Set<(percent: number) => void>;
     needsDownload: boolean;
     reportProgress: (file: string, info: object) => void;

@@ -6,71 +6,27 @@ import {
     PretrainedConfig,
     type ProgressInfo,
 } from "@huggingface/transformers";
-import { hasGpuAdapter } from "../../utils/webgpu.ts";
-import type { Model, ModelState, ProgressCallback } from "../modelTypes";
+import { TransformersModel } from "../transformersModel.ts";
 import { D1OmniSession, type D1Forward } from "./d1OmniSession.ts";
 
 /** LiquidAI d1-omni-600M's files and lifecycle: is it downloaded, and loading it. Reference: https://huggingface.co/LiquidAI/d1-omni-600M */
-export class D1OmniModel implements Model<D1OmniSession> {
+export class D1OmniModel extends TransformersModel<D1OmniSession> {
     private static readonly REPO = "onnx-community/d1-omni-600M-ONNX";
     /** Longest request we send d1, in tokens. d1 reads up to 16384, but long texts run the GPU out of memory. */
     private static readonly MAX_TOKENS = 2048;
 
-    private _state: ModelState = "unknown";
     /** d1's config.json from its Hugging Face repo (not Placid's settings). */
     private modelRepoConfig: PretrainedConfig | null = null;
-    private sharedLoad: Promise<D1OmniSession> | null = null; // started by the first load(); later calls wait for it
-    private progressListeners = new Set<ProgressCallback>(); // onProgress of every load() call still waiting
-    private onGpu: boolean | null = null; // decided once by hasGpuAdapter(): which files we use
-    private loadedModels: PreTrainedModel[] = []; // model files in memory; unload() frees them
-
-    // Progress of the current load, reset when it starts.
-    private needsDownload = false; // are any files missing from the cache?
-    private bytesPerFile = new Map<string, { loaded: number; total: number }>();
-    private reportedPercent = 0; // highest percent reported so far
 
     private readonly dtype: "q4" | "q8"; // "q4" (0.24 GB) or "q8" (0.41 GB)
 
     constructor(dtype: "q4" | "q8" = "q4") {
+        super();
         this.dtype = dtype;
     }
 
-    get state(): ModelState {
-        return this._state;
-    }
-
-    /** Startup only: looks in the browser cache to replace "unknown" with "downloaded" or "not-downloaded". */
-    async checkState(): Promise<ModelState> {
-        if (this._state === "unknown") {
-            try {
-                this._state = (await this.modelFilesInBrowserCache()) ? "downloaded" : "not-downloaded";
-            } catch {
-                this._state = "not-downloaded"; // e.g. offline before d1's config.json was ever downloaded
-            }
-        }
-        return this._state;
-    }
-
-    /** Downloads the model files if needed and loads the model into memory. */
-    async load(onProgress?: ProgressCallback): Promise<D1OmniSession> {
-        if (onProgress) this.progressListeners.add(onProgress);
-        this.sharedLoad ??= this.downloadAndLoad();
-        try {
-            const session = await this.sharedLoad;
-            this._state = "ready";
-            return session;
-        } catch (error) {
-            this.sharedLoad = null; // so the next load() starts over
-            this._state = "error";
-            await this.unload(); // a failed load may have loaded some files already
-            throw error;
-        } finally {
-            if (onProgress) this.progressListeners.delete(onProgress);
-        }
-    }
-
     /** True when every file the model needs is already in the browser's download cache. */
-    private async modelFilesInBrowserCache(): Promise<boolean> {
+    protected async modelFilesInBrowserCache(): Promise<boolean> {
         const config = await this.getModelRepoConfig();
         const files = (await this.runsOnGpu()) ? [this.fullModelFile()] : this.splitModelFiles();
         for (const file of files) {
@@ -82,18 +38,12 @@ export class D1OmniModel implements Model<D1OmniSession> {
         return true;
     }
 
-    /** A real GPU runs d1's full model on WebGPU. Without one we use d1's two split files on the CPU: the full model's q4 embedding can't run there. */
-    private async runsOnGpu(): Promise<boolean> {
-        this.onGpu ??= await hasGpuAdapter();
-        return this.onGpu;
-    }
-
     /** GPU: d1's full model in one file. */
     private fullModelFile() {
         return { name: "model", dtype: this.dtype };
     }
 
-    /** CPU: d1's embedding (token ids -> vectors), then the rest of the model. The embedding is fp16: its q4 version uses an operator the CPU backend lacks. */
+    /** CPU: d1's embedding (token ids -> vectors) and the rest; fp16 because the default runtime can't run a q4 embedding. */
     private splitModelFiles() {
         return [
             { name: "embed_tokens", dtype: "fp16" as const },
@@ -101,13 +51,7 @@ export class D1OmniModel implements Model<D1OmniSession> {
         ];
     }
 
-    /** Downloads any missing model files, then loads the model into memory. */
-    private async downloadAndLoad(): Promise<D1OmniSession> {
-        this.needsDownload = !(await this.modelFilesInBrowserCache());
-        this.bytesPerFile.clear();
-        this.reportedPercent = 0;
-        this._state = this.needsDownload ? "downloading" : "loading";
-
+    protected async createSession(): Promise<D1OmniSession> {
         const modelRepoConfig = await this.getModelRepoConfig();
         const tokenizer = await AutoTokenizer.from_pretrained(D1OmniModel.REPO);
         const forward = await this.loadForward(modelRepoConfig);
@@ -122,17 +66,9 @@ export class D1OmniModel implements Model<D1OmniSession> {
         );
     }
 
-    /** GPU if there is one; if loading there fails, the CPU instead. */
+    /** GPU if there is one, otherwise the CPU. */
     private async loadForward(config: PretrainedConfig): Promise<D1Forward> {
-        if (await this.runsOnGpu()) {
-            try {
-                return await this.loadFullModel(config);
-            } catch (error) {
-                console.warn("d1 failed to load on WebGPU, using the CPU:", error);
-                this.onGpu = false; // from now on we use the split files, checkState() included
-            }
-        }
-        return this.loadSplitModel(config);
+        return (await this.runsOnGpu()) ? this.loadFullModel(config) : this.loadSplitModel(config);
     }
 
     private async loadFullModel(config: PretrainedConfig): Promise<D1Forward> {
@@ -171,35 +107,6 @@ export class D1OmniModel implements Model<D1OmniSession> {
         });
         this.loadedModels.push(model);
         return model;
-    }
-
-    /** Frees every loaded model file. Private: only for a failed load, since a working session needs them. */
-    private async unload(): Promise<void> {
-        const models = this.loadedModels;
-        this.loadedModels = []; // cleared first: every waiting load() caller calls this
-        await Promise.all(models.map((model) => model.dispose()));
-    }
-
-    /** Adds up the bytes of every file being loaded and reports one 0–100 to every waiting load() caller. */
-    private reportProgress(file: string, info: ProgressInfo): void {
-        if (info.status !== "progress_total") return;
-        this.bytesPerFile.set(file, { loaded: info.loaded, total: info.total });
-
-        let loaded = 0;
-        let total = 0;
-        for (const bytes of this.bytesPerFile.values()) {
-            loaded += bytes.loaded;
-            total += bytes.total;
-        }
-        // Totals grow as each file's parts start downloading, so a fresh percent can dip; we never report less.
-        const percent = total > 0 ? (loaded / total) * 100 : 0;
-        this.reportedPercent = Math.max(this.reportedPercent, percent);
-
-        // transformers.js reports progress for cache reads too, so only a real download is "downloading".
-        this._state = this.needsDownload && this.reportedPercent < 100 ? "downloading" : "loading";
-        for (const listener of this.progressListeners) {
-            listener(this.reportedPercent);
-        }
     }
 
     /** d1's config.json is missing the flag saying its weights are in a separate .onnx_data file; we add it so the cache check and progress include that file. */

@@ -8,7 +8,7 @@
     "npm": ">=12"
   },
   "scripts": {
-    "bundle": "esbuild src/background.ts src/content.ts --bundle --format=iife --target=es2022 --outdir=dist",
+    "bundle": "node scripts/copyOnnxRuntime.mjs && esbuild src/background.ts src/content.ts --bundle --format=iife --target=es2022 --outdir=dist",
     "build": "tsc && npm run bundle",
     "watch": "npm run bundle -- --watch",
     "test": "node --test --experimental-test-module-mocks test/*.test.ts",

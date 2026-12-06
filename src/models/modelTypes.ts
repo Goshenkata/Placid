@@ -16,9 +16,9 @@ export type Model<Session> = {
     load(onProgress?: ProgressCallback): Promise<Session>;   // downloads first if needed; concurrent calls share one load
 };
 
-/** A loaded model that gives P(yes) for a yes/no question about a text. One session answers any number of questions. */
-export type ProbabilitySession = {
-    probability(text: string, question: string): Promise<number>; // P(yes) for the question about the text, 0 to 1
+/** A loaded model that scores texts against rules, as many rules as you like per session. */
+export type ScoringSession = {
+    score(text: string, rule: string): Promise<number>; // higher = better match; the scale depends on the model
 };
 
 export interface LlmMessage {
