@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme {
+  --color-placid-orange: #fa932c;
+  --color-placid-navy: #0f1c38;
+  --color-placid-teal: #157a7a;
+
+  /* Override Tailwind's teal-* palette with shades derived from #157a7a (placid-teal) */
+  --color-teal-50: #edfafa;
+  --color-teal-100: #d5f2f2;
+  --color-teal-200: #aee5e5;
+  --color-teal-300: #77d1d1;
+  --color-teal-400: #3fb8b8;
+  --color-teal-500: #229b9b;
+  --color-teal-600: #1b8a8a;
+  --color-teal-700: var(--color-placid-teal);
+  --color-teal-800: #106161;
+  --color-teal-900: #0c4b4b;
+  --color-teal-950: #072e2e;
+}
+
+@layer base {
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@keyframes placid-indeterminate {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+
+.animate-indeterminate {
+  width: 40%;
+  animation: placid-indeterminate 1.3s ease-in-out infinite;
+}
