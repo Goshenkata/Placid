@@ -5,17 +5,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bundle": "esbuild src/background.ts src/content.ts --bundle --format=iife --target=es2022 --outdir=dist",
+    "css": "tailwindcss -i src/resources/ui/index.css -o dist/ui.css --minify",
+    "bundle": "npm run css && esbuild background=src/background.ts content=src/content.ts popup=src/resources/ui/popup/main.tsx options=src/resources/ui/options/main.tsx --bundle --minify --loader:.png=dataurl --loader:.svg=dataurl --loader:.webp=dataurl --loader:.jpg=dataurl --platform=browser --format=iife --target=es2022 --outdir=dist",
     "build": "tsc && npm run bundle",
     "watch": "npm run bundle -- --watch",
     "test": "node --test test/*.test.ts"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
     "@types/chrome": "^0.3.7",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@huggingface/transformers": "^4.3.2"
+    "@huggingface/transformers": "^4.3.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
