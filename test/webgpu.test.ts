@@ -22,6 +22,12 @@ test("a software fallback adapter (SwiftShader) is not a GPU", async () => {
     assert.equal(await hasGpuAdapter(), false);
 });
 
+test("an empty first answer is asked again", async () => {
+    const answers = [null, { info: { isFallbackAdapter: false } }];
+    fakeNavigator({ requestAdapter: async () => answers.shift() });
+    assert.equal(await hasGpuAdapter(), true);
+});
+
 test("a real GPU adapter", async () => {
     fakeNavigator({ requestAdapter: async () => ({ info: { isFallbackAdapter: false } }) });
     assert.equal(await hasGpuAdapter(), true);

@@ -2,7 +2,6 @@ import type { ModelState } from "../../models/modelTypes.ts";
 import { hasGpuAdapter } from "../../utils/webgpu.ts";
 import {
     loadSettings,
-    onSettingsChanged,
     saveSettings,
     type BackendKind,
     type ModelQuantization,

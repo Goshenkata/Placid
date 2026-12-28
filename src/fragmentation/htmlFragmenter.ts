@@ -1,5 +1,5 @@
 export class HtmlFragmenter {
-    fragment(_html: any): string[] {
+    fragment(_html: unknown): string[] {
         return [];
     }
 }
