@@ -4,6 +4,15 @@
   "version": "0.1.0",
   "description": "Context filtering with AI",
   "minimum_chrome_version": "136",
+  "permissions": ["storage", "activeTab"],
+  "action": {
+    "default_title": "Placid",
+    "default_popup": "src/resources/ui/popup/popup.html"
+  },
+  "options_ui": {
+    "page": "src/resources/ui/options/options.html",
+    "open_in_tab": true
+  },
   "background": {
     "service_worker": "dist/background.js",
     "scripts": ["dist/background.js"]
