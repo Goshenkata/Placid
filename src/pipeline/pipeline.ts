@@ -1,3 +1,4 @@
+/** Decides if a text should be hidden. Each way of combining models is one pipeline. */
 export type Pipeline = {
-    findToFilter(dom: unknown): unknown
-}
+    shouldHide(text: string): Promise<boolean>;
+};
