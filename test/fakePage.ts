@@ -1,5 +1,12 @@
 import { JSDOM } from "jsdom";
 
+/** jsdom has no highlights yet, so this only remembers the ranges. */
+class FakeHighlight extends Set<AbstractRange> {
+    constructor(...ranges: AbstractRange[]) {
+        super(ranges);
+    }
+}
+
 /** Makes `html` the current page, with the browser globals the content script uses. Returns its <body>. */
 export function openFakePage(html: string): HTMLElement {
     const { window } = new JSDOM(`<body>${html}</body>`);
@@ -8,6 +15,9 @@ export function openFakePage(html: string): HTMLElement {
         getComputedStyle: window.getComputedStyle,
         MutationObserver: window.MutationObserver,
         NodeFilter: window.NodeFilter,
+        StaticRange: window.StaticRange,
+        CSS: { highlights: new Map() },
+        Highlight: FakeHighlight,
     });
     return window.document.body;
 }

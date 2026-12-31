@@ -1,6 +1,7 @@
 import { HtmlFragmenter, type Fragment } from "../fragmentation/htmlFragmenter.ts";
 import type { Pipeline } from "../pipeline/pipeline.ts";
 import { findElementsToHide, withAncestors } from "./elementsToHide.ts";
+import { blurTexts, isOnText } from "./textBlur.ts";
 
 /** Marks hidden elements; src/content.css blurs them. */
 export const HIDDEN_ATTRIBUTE = "data-placid-hidden";
@@ -18,6 +19,7 @@ export class PageFilter {
     private fragments: Fragment[] = []; // what is on the page now
     private readonly verdicts = new Map<string, boolean>(); // cache: text -> should it be hidden?
     private hiddenElements = new Set<Element>(); // includes elements the site took off the page for now
+    private blurredTexts: Fragment[] = []; // bad texts whose element must stay visible
     private readonly revealedElements = new WeakSet<Element>(); // clicked by the user, never hidden again
     private isJudging = false;
     private pageReadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -29,18 +31,18 @@ export class PageFilter {
 
     start(): void {
         this.pageObserver.observe(this.root, { childList: true, characterData: true, subtree: true });
-        this.root.addEventListener("click", this.revealClickedElement, { capture: true }); // capture: before the page's own handlers
+        this.root.addEventListener("click", this.revealOnClick, { capture: true }); // capture: before the page's own handlers
         this.readPage();
     }
 
     /** Stops filtering and shows everything again. */
     stop(): void {
         this.pageObserver.disconnect();
-        this.root.removeEventListener("click", this.revealClickedElement, { capture: true });
+        this.root.removeEventListener("click", this.revealOnClick, { capture: true });
         clearTimeout(this.pageReadTimer);
         this.pageReadTimer = undefined;
         this.fragments = [];
-        this.updateHiddenElements();
+        this.updateHidden();
     }
 
     private schedulePageRead(): void {
@@ -52,7 +54,7 @@ export class PageFilter {
 
     private readPage(): void {
         this.fragments = this.fragmenter.fragment(this.root);
-        this.updateHiddenElements(); // texts we already know are hidden right away
+        this.updateHidden(); // texts we already know are hidden right away
         void this.judgeNewTexts();
     }
 
@@ -63,7 +65,7 @@ export class PageFilter {
         let next = this.firstUnjudgedFragment();
         while (next) {
             this.verdicts.set(next.text, await this.judge(next.text));
-            this.updateHiddenElements();
+            this.updateHidden();
             next = this.firstUnjudgedFragment();
         }
         this.isJudging = false;
@@ -83,22 +85,27 @@ export class PageFilter {
         }
     }
 
-    /** The first click on a hidden element only reveals it, so it can't open a link by accident. */
-    private readonly revealClickedElement = (event: Event): void => {
-        const hiddenElement = (event.target as Element).closest(`[${HIDDEN_ATTRIBUTE}]`);
-        if (!hiddenElement) return;
+    /** The first click on hidden content only reveals it, so it can't open a link by accident. */
+    private readonly revealOnClick = (event: Event): void => {
+        const clickedElement = event.target as Element;
+        const { clientX, clientY } = event as MouseEvent;
+        const hiddenElement = clickedElement.closest(`[${HIDDEN_ATTRIBUTE}]`);
+        const revealed = hiddenElement
+            ? this.fragments.filter((fragment) => hiddenElement.contains(fragment.element))
+            : this.blurredTexts.filter(
+                  (fragment) => fragment.element.contains(clickedElement) && isOnText(fragment, clientX, clientY),
+              );
+        if (!hiddenElement && revealed.length === 0) return;
         event.preventDefault();
         event.stopPropagation();
 
-        // The user overrules the model: the element stays visible, and its texts now count as good.
-        this.revealedElements.add(hiddenElement);
-        for (const fragment of this.fragments) {
-            if (hiddenElement.contains(fragment.element)) this.verdicts.set(fragment.text, false);
-        }
-        this.updateHiddenElements();
+        // The user overrules the model: a whole element stays visible, and the texts now count as good.
+        if (hiddenElement) this.revealedElements.add(hiddenElement);
+        for (const fragment of revealed) this.verdicts.set(fragment.text, false);
+        this.updateHidden();
     };
 
-    private updateHiddenElements(): void {
+    private updateHidden(): void {
         const isBad = (fragment: Fragment) => this.verdicts.get(fragment.text) === true && !this.isRevealed(fragment);
         const elementsToHide = findElementsToHide(this.root, this.fragments, isBad);
 
@@ -111,6 +118,12 @@ export class PageFilter {
             element.setAttribute(HIDDEN_ATTRIBUTE, "");
         }
         this.hiddenElements = elementsToHide;
+
+        // Some bad texts share their element with good content, so only the text itself is blurred.
+        this.blurredTexts = this.fragments.filter(
+            (fragment) => isBad(fragment) && !fragment.element.closest(`[${HIDDEN_ATTRIBUTE}]`),
+        );
+        blurTexts(this.blurredTexts);
     }
 
     private isRevealed(fragment: Fragment): boolean {

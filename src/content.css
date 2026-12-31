@@ -1,5 +1,12 @@
+/* A whole element with only bad content. */
 [data-placid-hidden] {
     filter: blur(12px) !important;
     cursor: pointer !important;
     user-select: none !important;
+}
+
+/* A bad piece of a longer text. Highlights can't use filter, so the shadow of invisible text looks like a blur. */
+::highlight(placid-hidden) {
+    color: transparent;
+    text-shadow: 0 0 24px gray; /* as strong as blur(12px) */
 }

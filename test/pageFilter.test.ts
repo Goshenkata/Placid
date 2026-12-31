@@ -1,6 +1,7 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { HIDDEN_ATTRIBUTE, PageFilter } from "../src/filtering/pageFilter.ts";
+import { HIGHLIGHT_NAME } from "../src/filtering/textBlur.ts";
 import type { Pipeline } from "../src/pipeline/pipeline.ts";
 import { openFakePage } from "./fakePage.ts";
 
@@ -32,6 +33,15 @@ async function filterPage(t: TestContext, page: HTMLElement, pipeline: Pipeline)
 function hiddenIds(page: HTMLElement): string[] {
     return Array.from(page.querySelectorAll(`[${HIDDEN_ATTRIBUTE}]`), (element) => element.id);
 }
+
+/** The texts that are blurred on their own, without their element. */
+function blurredTexts(): string[] {
+    const ranges = Array.from(CSS.highlights.get(HIGHLIGHT_NAME)!);
+    return ranges.map((range) => range.startContainer.textContent!.slice(range.startOffset, range.endOffset).trim());
+}
+
+const LONG_GOOD_TEXT = "This is good. ".repeat(35).trim(); // 489 characters, so the next sentence starts a new piece
+const LONG_BAD_TEXT = "This is a bad. ".repeat(33).trim(); // 494 characters
 
 test("hides only the bad paragraph when its siblings are good", async (t) => {
     const page = openFakePage("<p id='a'>good 1</p><p id='b'>good 2</p><p id='c'>bad</p>");
@@ -169,4 +179,48 @@ test("stop() also shows elements that are off the page at that moment", async (t
     filter.stop();
     page.append(tab);
     assert.deepEqual(hiddenIds(page), []);
+});
+
+test("blurs only the bad piece of a long text", async (t) => {
+    const page = openFakePage(`<p>${LONG_GOOD_TEXT} ${LONG_BAD_TEXT} ${LONG_GOOD_TEXT}</p>`);
+    await filterPage(t, page, new FakePipeline());
+    assert.deepEqual(hiddenIds(page), []);
+    assert.deepEqual(blurredTexts(), [LONG_BAD_TEXT]);
+});
+
+test("hides the whole element when every piece of a long text is bad", async (t) => {
+    const page = openFakePage(`<p>good</p><p id="long">${LONG_BAD_TEXT} ${LONG_BAD_TEXT}</p>`);
+    await filterPage(t, page, new FakePipeline());
+    assert.deepEqual(hiddenIds(page), ["long"]);
+    assert.deepEqual(blurredTexts(), []);
+});
+
+test("blurs bad text that shares its element with a good block", async (t) => {
+    const page = openFakePage("<div id='outer'>bad <p>good</p></div>");
+    await filterPage(t, page, new FakePipeline());
+    assert.deepEqual(hiddenIds(page), []);
+    assert.deepEqual(blurredTexts(), ["bad"]);
+});
+
+test("a click on a blurred piece reveals only that piece", async (t) => {
+    const page = openFakePage(`<p>${LONG_GOOD_TEXT} ${LONG_BAD_TEXT} ${LONG_GOOD_TEXT} <a href="#opened">${LONG_BAD_TEXT}!</a></p>`);
+    const filter = await filterPage(t, page, new FakePipeline());
+    assert.deepEqual(blurredTexts(), [LONG_BAD_TEXT, `${LONG_BAD_TEXT}!`]);
+
+    // jsdom has no layout, so we say where the texts are: the link is at 10-20, everything else at 30-40.
+    const window = page.ownerDocument.defaultView!;
+    window.Range.prototype.getClientRects = function () {
+        const left = this.startContainer.parentElement!.tagName === "A" ? 10 : 30;
+        return [{ left, right: left + 10, top: 0, bottom: 10 }] as unknown as DOMRectList;
+    };
+    const clickLink = (x: number) =>
+        page.querySelector("a")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: 5 }));
+
+    assert.equal(clickLink(25), true); // next to the text: a normal click
+    assert.equal(blurredTexts().length, 2);
+    assert.equal(clickLink(15), false); // on the text: reveals it, and the link does not open
+    assert.deepEqual(blurredTexts(), [LONG_BAD_TEXT]);
+
+    filter.stop();
+    assert.deepEqual(blurredTexts(), []);
 });
