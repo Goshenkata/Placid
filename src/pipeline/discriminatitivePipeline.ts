@@ -1,5 +1,5 @@
 import type { ScoringSession } from "../models/modelTypes.ts";
-import type { FilterRule } from "../shared/protocol.ts";
+import { type FilterRule, isActiveRule, topicQuestion } from "../shared/protocol.ts";
 import type { Pipeline } from "./pipeline.ts";
 
 /** Asks one scoring model (d1-omni) about each rule. */
@@ -10,7 +10,7 @@ export class DiscriminativePipeline implements Pipeline {
 
     constructor(model: ScoringSession, rules: FilterRule[], threshold: number) {
         this.model = model;
-        this.rules = rules.filter((rule) => rule.enabled);
+        this.rules = rules.filter(isActiveRule);
         this.threshold = threshold;
     }
 
@@ -25,7 +25,7 @@ export class DiscriminativePipeline implements Pipeline {
     /** A rule the model can't handle (for example, too long) doesn't match, so the other rules still count. */
     private async matches(text: string, rule: FilterRule): Promise<boolean> {
         try {
-            return (await this.model.score(text, rule.question)) >= this.threshold;
+            return (await this.model.score(text, topicQuestion(rule.topic))) >= this.threshold;
         } catch (error) {
             console.warn(`Placid skipped the rule "${rule.label}"`, error);
             return false;

@@ -1,5 +1,5 @@
 import { Switch } from "../components/Switch.tsx";
-import type { FilterRule } from "../uiState.ts";
+import { type FilterRule, topicQuestion } from "../uiState.ts";
 
 type PopupRuleListProps = {
     rules: FilterRule[];
@@ -55,7 +55,7 @@ export function PopupRuleList({ rules, threshold, matchesByRule, onToggleRule }:
                                         )}
                                     </div>
                                     <div className="mt-0.5 line-clamp-2 text-[11.5px] text-slate-600 dark:text-slate-400">
-                                        {rule.question}
+                                        {topicQuestion(rule.topic) || "No topic entered"}
                                     </div>
                                 </div>
 

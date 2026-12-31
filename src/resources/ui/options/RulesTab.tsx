@@ -55,8 +55,8 @@ export function RulesTab({
                         Filter Rules
                     </h1>
                     <p className="mt-1 text-[13px] text-slate-600 dark:text-slate-400">
-                        Each rule asks the local AI a yes/no question about page fragments and blurs matching content
-                        when P(yes) reaches the global threshold.
+                        Enter only the topic you want to hide. Placid asks the local AI about each text fragment
+                        and blurs matches at or above the global threshold.
                     </p>
                 </div>
                 <button
