@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { TOPIC_PROMPT, topicQuestion } from "../../../shared/topicPrompt.ts";
 import { Switch } from "../components/Switch.tsx";
 import { QUESTION_MAX_TOKENS, estimateQuestionTokens, type FilterRule } from "../uiState.ts";
@@ -9,50 +10,77 @@ type RuleEditorCardProps = {
 };
 
 export function RuleEditorCard({ rule, onUpdate, onDelete }: RuleEditorCardProps) {
-    const estTokens = estimateQuestionTokens(topicQuestion(rule.topic));
+    // Storage notifications can arrive behind the user's typing.
+    const [draft, setDraft] = useState<Partial<FilterRule>>({});
+    const pending = useRef<(() => void) | null>(null);
+    const timer = useRef<number | undefined>(undefined);
+
+    function saveDraft() {
+        window.clearTimeout(timer.current);
+        pending.current?.();
+        pending.current = null;
+    }
+
+    function edit(patch: Partial<FilterRule>) {
+        setDraft(patch);
+        pending.current = () => onUpdate(patch);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(saveDraft, 350);
+    }
+
+    function finishEditing() {
+        saveDraft();
+        setDraft({});
+    }
+
+    useEffect(() => {
+        window.addEventListener("pagehide", saveDraft);
+        return () => {
+            window.removeEventListener("pagehide", saveDraft);
+            window.clearTimeout(timer.current);
+        };
+    }, []);
+
+    const topic = draft.topic ?? rule.topic;
+    const estTokens = estimateQuestionTokens(topicQuestion(topic));
     const overLimit = estTokens > QUESTION_MAX_TOKENS;
 
     return (
-        <article className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between gap-3">
+        <article className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-slate-200/90 bg-white p-2.5 shadow-2xs lg:grid-cols-[9rem_minmax(0,1fr)_auto] dark:border-slate-800 dark:bg-slate-900">
+            <input
+                type="text"
+                aria-label="Rule name"
+                value={draft.label ?? rule.label}
+                placeholder="Rule name"
+                onChange={(e) => edit({ label: e.target.value })}
+                onBlur={finishEditing}
+                className="min-w-0 rounded-md px-2 py-1.5 text-[13px] font-semibold focus:ring-2 focus:ring-teal-600/30 focus:outline-none"
+            />
+            <label className="group col-span-2 row-start-2 flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[13px] focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/20 lg:col-span-1 lg:col-start-2 lg:row-start-1 dark:border-slate-700 dark:bg-slate-950">
+                <span className="shrink-0 text-slate-600 dark:text-slate-400">{TOPIC_PROMPT}</span>
                 <input
                     type="text"
-                    value={rule.label}
-                    placeholder="Rule name (e.g. Spoilers)"
-                    onChange={(e) => onUpdate({ label: e.target.value })}
-                    className="w-full max-w-xs rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[13px] font-semibold text-slate-900 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-600/20 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
-                />
-                <div className="flex items-center gap-2.5">
-                    <Switch size="sm" checked={rule.enabled} onChange={(enabled) => onUpdate({ enabled })} />
-                    <button
-                        type="button"
-                        onClick={onDelete}
-                        className="rounded-md px-2.5 py-1 text-xs font-medium text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 dark:text-slate-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
-                    >
-                        Delete
-                    </button>
-                </div>
-            </div>
-
-            <label className="flex flex-col gap-1.5">
-                <span className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-400">
-                    <span>{TOPIC_PROMPT}…</span>
-                    <span
-                        className={`text-[11px] tabular-nums ${
-                            overLimit ? "font-semibold text-rose-600 dark:text-rose-400" : "text-slate-400"
-                        }`}
-                    >
-                        ~{estTokens} / {QUESTION_MAX_TOKENS} tokens
-                    </span>
-                </span>
-                <input
-                    type="text"
-                    value={rule.topic}
+                    aria-label="Topic to hide"
+                    value={topic}
                     placeholder="e.g. wars"
-                    onChange={(e) => onUpdate({ topic: e.target.value })}
-                    className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[13px] text-slate-900 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-600/20 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
+                    onChange={(e) => edit({ topic: e.target.value })}
+                    onBlur={finishEditing}
+                    className="min-w-0 flex-1 bg-transparent outline-none"
                 />
+                <span className={`text-[11px] tabular-nums ${overLimit ? "font-semibold text-rose-600" : "hidden text-slate-400 group-focus-within:inline"}`}>
+                    ~{estTokens}/{QUESTION_MAX_TOKENS}
+                </span>
             </label>
+            <div className="flex items-center gap-2">
+                <Switch size="sm" checked={rule.enabled} onChange={(enabled) => onUpdate({ enabled })} />
+                <button
+                    type="button"
+                    onClick={onDelete}
+                    className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-rose-50 hover:text-rose-700 dark:text-slate-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
+                >
+                    Delete
+                </button>
+            </div>
         </article>
     );
 }
