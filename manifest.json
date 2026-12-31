@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Context filtering with AI",
   "minimum_chrome_version": "140",
-  "permissions": ["storage", "activeTab"],
+  "permissions": ["storage", "activeTab", "offscreen"],
   "action": {
     "default_title": "Placid",
     "default_popup": "src/resources/ui/popup/popup.html"
@@ -14,8 +14,8 @@
     "open_in_tab": true
   },
   "background": {
-    "service_worker": "dist/background.js",
-    "scripts": ["dist/background.js"]
+    "service_worker": "dist/chrome.js",
+    "scripts": ["dist/firefox.js"]
   },
   "content_scripts": [
     {

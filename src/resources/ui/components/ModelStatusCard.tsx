@@ -28,8 +28,6 @@ export function ModelStatusCard({ status, loading, onLoadClick, compact = false 
                     <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                         <span className="font-mono">d1-omni-600M</span>
                         <span>·</span>
-                        <span className="font-mono">{status.dtype}</span>
-                        <span>·</span>
                         <span>{backendLabel}</span>
                     </div>
                 </div>
