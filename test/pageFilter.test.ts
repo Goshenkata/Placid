@@ -287,11 +287,3 @@ test("a stopped filter does not touch what a new filter hides", async (t) => {
     assert.deepEqual(hiddenIds(page), ["b"]);
     assert.deepEqual(blurredTexts(), ["bad"]);
 });
-
-test("in high contrast mode, one bad piece hides its whole block", async (t) => {
-    const page = openFakePage(`<p id="long">${LONG_GOOD_TEXT} ${LONG_BAD_TEXT}</p><p>good</p>`);
-    globalThis.matchMedia = () => ({ matches: true }) as MediaQueryList;
-    await filterPage(t, page, new FakePipeline());
-    assert.deepEqual(hiddenIds(page), ["long"]);
-    assert.deepEqual(blurredTexts(), []);
-});

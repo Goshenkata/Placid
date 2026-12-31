@@ -15,14 +15,8 @@ export class PageBlur {
     }
 
     update(fragments: Fragment[], isBad: (fragment: Fragment) => boolean): void {
-        // Chrome shows highlighted text in high contrast mode, so there one bad piece blurs its whole block.
-        const isHighContrast = matchMedia("(forced-colors: active)").matches;
-        const badBlocks = new Set(fragments.filter(isBad).map((fragment) => fragment.element));
-        const elements = findElementsToHide(this.root, fragments, isHighContrast ? ({ element }) => badBlocks.has(element) : isBad);
-
-        const texts = fragments.filter(
-            (fragment) => !isHighContrast && isBad(fragment) && !isInsideAny(fragment.element, elements),
-        );
+        const elements = findElementsToHide(this.root, fragments, isBad);
+        const texts = fragments.filter((fragment) => isBad(fragment) && !isInsideAny(fragment.element, elements));
         for (const picture of texts.flatMap((text) => text.pictures)) elements.add(picture);
 
         // A highlight leaves the page's HTML alone, so sites like React's don't break.
