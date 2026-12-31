@@ -1,3 +1,4 @@
+import { GpuStatus } from "./GpuStatus.tsx";
 import { MODEL_STATE_INFO, type ModelStatusSnapshot } from "../uiState.ts";
 import { StatusPill } from "./StatusPill.tsx";
 
@@ -21,6 +22,7 @@ export function ModelStatusCard({ status, loading, onLoadClick }: ModelStatusCar
                 <span className="text-[12.5px] font-semibold">Local AI</span>
                 <StatusPill state={status.state} />
             </div>
+            <GpuStatus backend={status.backend} />
 
             {showProgress && (
                 <div className="flex flex-col gap-1">

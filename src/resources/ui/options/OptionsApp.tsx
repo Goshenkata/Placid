@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { BrandMark } from "../components/BrandMark.tsx";
+import { GpuStatus } from "../components/GpuStatus.tsx";
 import { StatusPill } from "../components/StatusPill.tsx";
 import { Switch } from "../components/Switch.tsx";
 import { usePlacidState } from "../hooks/usePlacidState.ts";
@@ -85,6 +86,7 @@ export function OptionsApp() {
                             </span>
                             <StatusPill state={modelStatus.state} />
                         </div>
+                        <GpuStatus backend={modelStatus.backend} />
                         {modelActionLabel && (
                             <button
                                 type="button"
