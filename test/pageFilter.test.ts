@@ -1,7 +1,7 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { HIDDEN_ATTRIBUTE, PageFilter } from "../src/filtering/pageFilter.ts";
-import { HIGHLIGHT_NAME } from "../src/filtering/textBlur.ts";
+import { HIDDEN_ATTRIBUTE, HIGHLIGHT_NAME } from "../src/filtering/pageBlur.ts";
+import { PageFilter } from "../src/filtering/pageFilter.ts";
 import type { Pipeline } from "../src/pipeline/pipeline.ts";
 import { openFakePage } from "./fakePage.ts";
 

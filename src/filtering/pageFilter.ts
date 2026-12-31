@@ -1,10 +1,7 @@
 import { HtmlFragmenter, type Fragment } from "../fragmentation/htmlFragmenter.ts";
 import type { Pipeline } from "../pipeline/pipeline.ts";
-import { findElementsToHide, withAncestors } from "./elementsToHide.ts";
-import { blurTexts, canBlurTexts, clickedBlurredRanges, picturesInside } from "./textBlur.ts";
-
-/** Marks hidden elements; src/content.css blurs them. */
-export const HIDDEN_ATTRIBUTE = "data-placid-hidden";
+import { isInsideAny } from "./elementsToHide.ts";
+import { HIDDEN_ATTRIBUTE, isBlurredTextClicked, isBlurredWith, PageBlur } from "./pageBlur.ts";
 
 /** Pages often change many times in a row, so we wait this long and handle the changes together. */
 const PAGE_CHANGE_DELAY_MS = 200;
@@ -13,12 +10,12 @@ const PAGE_CHANGE_DELAY_MS = 200;
 export class PageFilter {
     private readonly root: Element;
     private readonly pipeline: Pipeline;
+    private readonly blur: PageBlur;
     private readonly fragmenter = new HtmlFragmenter();
     private readonly pageObserver = new MutationObserver(() => this.schedulePageRead());
 
     private fragments: Fragment[] = []; // what is on the page now
     private readonly verdicts = new Map<string, boolean>(); // cache: text -> should it be hidden?
-    private hiddenElements = new Set<Element>(); // includes elements the site took off the page for now
     private readonly revealedElements = new WeakSet<Element>(); // clicked by the user, never hidden again
     private readonly partlyRevealedBlocks = new WeakSet<Element>(); // blocks where the user revealed a piece
     private isRunning = false;
@@ -28,6 +25,7 @@ export class PageFilter {
     constructor(root: Element, pipeline: Pipeline) {
         this.root = root;
         this.pipeline = pipeline;
+        this.blur = new PageBlur(root);
     }
 
     start(): void {
@@ -101,16 +99,11 @@ export class PageFilter {
 
     /** The first click on hidden content only reveals it, so it can't open a link by accident. */
     private readonly revealOnClick = (event: Event): void => {
-        const clickedElement = event.target as Element;
-        const hiddenElement = clickedElement.closest(`[${HIDDEN_ATTRIBUTE}]`);
-        const clickedRanges = clickedBlurredRanges(event as PointerEvent);
-        const revealed = this.fragments.filter((fragment) => {
-            const { element, ranges } = fragment;
-            if (hiddenElement?.contains(element)) return true;
-            if (hiddenElement) return element.contains(hiddenElement) && picturesInside(fragment).includes(hiddenElement);
-            // Firefox also finds text behind a popup, so the click must be inside the text's own element.
-            return element.contains(clickedElement) && ranges.some((range) => clickedRanges.includes(range));
-        });
+        const click = event as PointerEvent;
+        const hiddenElement = (click.target as Element).closest(`[${HIDDEN_ATTRIBUTE}]`);
+        const revealed = this.fragments.filter((fragment) =>
+            hiddenElement ? isBlurredWith(hiddenElement, fragment) : isBlurredTextClicked(fragment, click),
+        );
         if (!hiddenElement && revealed.length === 0) return;
         event.preventDefault();
         event.stopPropagation();
@@ -125,36 +118,8 @@ export class PageFilter {
     };
 
     private updateHidden(): void {
-        const isBadText = (fragment: Fragment) => this.verdicts.get(fragment.text) === true && !this.isRevealed(fragment);
-        const badBlocks = new Set(this.fragments.filter(isBadText).map((fragment) => fragment.element));
-        const isInBadBlock = (fragment: Fragment) => badBlocks.has(fragment.element);
-
-        const canBlurPieces = canBlurTexts(); // if not, one bad piece hides its whole block
-        const isBad = canBlurPieces ? isBadText : isInBadBlock;
-        const elementsToHide = findElementsToHide(this.root, this.fragments, isBad);
-
-        // Some bad texts share their element with good content, so only the text and its pictures are blurred.
-        const blurredTexts = this.fragments.filter(
-            (fragment) =>
-                canBlurPieces &&
-                isBad(fragment) &&
-                !withAncestors(fragment.element, this.root).some((element) => elementsToHide.has(element)),
-        );
-        blurTexts(blurredTexts);
-        for (const picture of blurredTexts.flatMap(picturesInside)) elementsToHide.add(picture);
-
-        // The page can also have marked elements we don't know, when the site copies a hidden one.
-        const markedElements = this.root.querySelectorAll(`[${HIDDEN_ATTRIBUTE}]`);
-        for (const element of [...this.hiddenElements, ...markedElements]) {
-            if (!elementsToHide.has(element)) element.removeAttribute(HIDDEN_ATTRIBUTE);
-        }
-        for (const element of elementsToHide) {
-            element.setAttribute(HIDDEN_ATTRIBUTE, "");
-        }
-        this.hiddenElements = elementsToHide;
-    }
-
-    private isRevealed(fragment: Fragment): boolean {
-        return withAncestors(fragment.element, this.root).some((element) => this.revealedElements.has(element));
+        this.blur.update(this.fragments, ({ element, text }) => {
+            return this.verdicts.get(text) === true && !isInsideAny(element, this.revealedElements);
+        });
     }
 }
