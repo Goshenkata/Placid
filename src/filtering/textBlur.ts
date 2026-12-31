@@ -8,17 +8,14 @@ export function blurTexts(fragments: Fragment[]): void {
     CSS.highlights.set(HIGHLIGHT_NAME, new Highlight(...fragments.flatMap((fragment) => fragment.ranges)));
 }
 
-/** Is this point of the screen on the text of the fragment? */
-export function isOnText(fragment: Fragment, x: number, y: number): boolean {
-    return fragment.ranges.some((staticRange) => {
-        const textNode = staticRange.startContainer as Text;
-        if (staticRange.endOffset > textNode.length) return false; // the site just shortened this text
+/** The blurred characters at this point of the screen. */
+export function blurredRangesAt(x: number, y: number): AbstractRange[] {
+    return CSS.highlights.highlightsFromPoint(x, y).flatMap((hit) => hit.ranges);
+}
 
-        const range = document.createRange(); // only a normal range knows where it is on the screen
-        range.setStart(textNode, staticRange.startOffset);
-        range.setEnd(textNode, staticRange.endOffset);
-        return Array.from(range.getClientRects()).some(
-            (line) => x >= line.left && x <= line.right && y >= line.top && y <= line.bottom,
-        );
-    });
+// TypeScript doesn't know this function yet. It needs Chrome 140 or Firefox 150, see manifest.json.
+declare global {
+    interface HighlightRegistry {
+        highlightsFromPoint(x: number, y: number): { ranges: AbstractRange[] }[];
+    }
 }

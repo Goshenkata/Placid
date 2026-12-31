@@ -3,7 +3,7 @@
   "name": "Placid",
   "version": "0.1.0",
   "description": "Context filtering with AI",
-  "minimum_chrome_version": "136",
+  "minimum_chrome_version": "140",
   "permissions": ["storage", "activeTab"],
   "action": {
     "default_title": "Placid",
@@ -32,7 +32,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "placid@tusofia",
-      "strict_min_version": "141.0"
+      "strict_min_version": "150.0"
     }
   }
 }

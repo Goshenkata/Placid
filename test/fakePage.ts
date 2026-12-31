@@ -16,7 +16,7 @@ export function openFakePage(html: string): HTMLElement {
         MutationObserver: window.MutationObserver,
         NodeFilter: window.NodeFilter,
         StaticRange: window.StaticRange,
-        CSS: { highlights: new Map() },
+        CSS: { highlights: Object.assign(new Map(), { highlightsFromPoint: () => [] }) },
         Highlight: FakeHighlight,
     });
     return window.document.body;

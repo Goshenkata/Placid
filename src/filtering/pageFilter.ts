@@ -1,7 +1,7 @@
 import { HtmlFragmenter, type Fragment } from "../fragmentation/htmlFragmenter.ts";
 import type { Pipeline } from "../pipeline/pipeline.ts";
 import { findElementsToHide, withAncestors } from "./elementsToHide.ts";
-import { blurTexts, isOnText } from "./textBlur.ts";
+import { blurTexts, blurredRangesAt } from "./textBlur.ts";
 
 /** Marks hidden elements; src/content.css blurs them. */
 export const HIDDEN_ATTRIBUTE = "data-placid-hidden";
@@ -19,7 +19,6 @@ export class PageFilter {
     private fragments: Fragment[] = []; // what is on the page now
     private readonly verdicts = new Map<string, boolean>(); // cache: text -> should it be hidden?
     private hiddenElements = new Set<Element>(); // includes elements the site took off the page for now
-    private blurredTexts: Fragment[] = []; // bad texts whose element must stay visible
     private readonly revealedElements = new WeakSet<Element>(); // clicked by the user, never hidden again
     private isJudging = false;
     private pageReadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -90,11 +89,12 @@ export class PageFilter {
         const clickedElement = event.target as Element;
         const { clientX, clientY } = event as MouseEvent;
         const hiddenElement = clickedElement.closest(`[${HIDDEN_ATTRIBUTE}]`);
-        const revealed = hiddenElement
-            ? this.fragments.filter((fragment) => hiddenElement.contains(fragment.element))
-            : this.blurredTexts.filter(
-                  (fragment) => fragment.element.contains(clickedElement) && isOnText(fragment, clientX, clientY),
-              );
+        const clickedRanges = blurredRangesAt(clientX, clientY);
+        const revealed = this.fragments.filter(({ element, ranges }) => {
+            if (hiddenElement) return hiddenElement.contains(element);
+            // Firefox also finds text behind a popup, so the click must be inside the text's own element.
+            return element.contains(clickedElement) && ranges.some((range) => clickedRanges.includes(range));
+        });
         if (!hiddenElement && revealed.length === 0) return;
         event.preventDefault();
         event.stopPropagation();
@@ -120,10 +120,10 @@ export class PageFilter {
         this.hiddenElements = elementsToHide;
 
         // Some bad texts share their element with good content, so only the text itself is blurred.
-        this.blurredTexts = this.fragments.filter(
+        const blurredTexts = this.fragments.filter(
             (fragment) => isBad(fragment) && !fragment.element.closest(`[${HIDDEN_ATTRIBUTE}]`),
         );
-        blurTexts(this.blurredTexts);
+        blurTexts(blurredTexts);
     }
 
     private isRevealed(fragment: Fragment): boolean {

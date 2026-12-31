@@ -203,22 +203,24 @@ test("blurs bad text that shares its element with a good block", async (t) => {
 });
 
 test("a click on a blurred piece reveals only that piece", async (t) => {
-    const page = openFakePage(`<p>${LONG_GOOD_TEXT} ${LONG_BAD_TEXT} ${LONG_GOOD_TEXT} <a href="#opened">${LONG_BAD_TEXT}!</a></p>`);
+    const page = openFakePage(`<p>${LONG_GOOD_TEXT} ${LONG_BAD_TEXT} ${LONG_GOOD_TEXT} <a href="#opened">${LONG_BAD_TEXT}!</a></p><button>popup</button>`);
     const filter = await filterPage(t, page, new FakePipeline());
     assert.deepEqual(blurredTexts(), [LONG_BAD_TEXT, `${LONG_BAD_TEXT}!`]);
 
-    // jsdom has no layout, so we say where the texts are: the link is at 10-20, everything else at 30-40.
-    const window = page.ownerDocument.defaultView!;
-    window.Range.prototype.getClientRects = function () {
-        const left = this.startContainer.parentElement!.tagName === "A" ? 10 : 30;
-        return [{ left, right: left + 10, top: 0, bottom: 10 }] as unknown as DOMRectList;
+    // jsdom has no layout, so we say where the blurred link is: at x = 10 to 20.
+    const link = page.querySelector("a")!;
+    CSS.highlights.highlightsFromPoint = (x) => {
+        const ranges = Array.from(CSS.highlights.get(HIGHLIGHT_NAME)!);
+        return [{ ranges: ranges.filter((range) => link.contains(range.startContainer) && x >= 10 && x <= 20) }];
     };
-    const clickLink = (x: number) =>
-        page.querySelector("a")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: 5 }));
+    const { MouseEvent } = page.ownerDocument.defaultView!;
+    const click = (element: Element, x: number) =>
+        element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x }));
 
-    assert.equal(clickLink(25), true); // next to the text: a normal click
+    assert.equal(click(link, 25), true); // next to the text: a normal click
+    assert.equal(click(page.querySelector("button")!, 15), true); // a popup in front of the text: also a normal click
     assert.equal(blurredTexts().length, 2);
-    assert.equal(clickLink(15), false); // on the text: reveals it, and the link does not open
+    assert.equal(click(link, 15), false); // on the text: reveals it, and the link does not open
     assert.deepEqual(blurredTexts(), [LONG_BAD_TEXT]);
 
     filter.stop();
