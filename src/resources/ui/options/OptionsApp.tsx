@@ -132,7 +132,7 @@ export function OptionsApp() {
                                         {
                                             id: `rule-${Date.now()}`,
                                             label: "Custom Filter",
-                                            question: "Does this text discuss a topic I want to hide?",
+                                            topic: "",
                                             enabled: true,
                                         },
                                         ...prev.rules,

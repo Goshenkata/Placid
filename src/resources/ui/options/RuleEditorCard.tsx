@@ -1,3 +1,4 @@
+import { TOPIC_PROMPT, topicQuestion } from "../../../shared/topicPrompt.ts";
 import { Switch } from "../components/Switch.tsx";
 import { QUESTION_MAX_TOKENS, estimateQuestionTokens, type FilterRule } from "../uiState.ts";
 
@@ -8,7 +9,7 @@ type RuleEditorCardProps = {
 };
 
 export function RuleEditorCard({ rule, onUpdate, onDelete }: RuleEditorCardProps) {
-    const estTokens = estimateQuestionTokens(rule.question);
+    const estTokens = estimateQuestionTokens(topicQuestion(rule.topic));
     const overLimit = estTokens > QUESTION_MAX_TOKENS;
 
     return (
@@ -33,9 +34,9 @@ export function RuleEditorCard({ rule, onUpdate, onDelete }: RuleEditorCardProps
                 </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-400">
-                    <span>Yes / No Filter Question</span>
+            <label className="flex flex-col gap-1.5">
+                <span className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-400">
+                    <span>{TOPIC_PROMPT}…</span>
                     <span
                         className={`text-[11px] tabular-nums ${
                             overLimit ? "font-semibold text-rose-600 dark:text-rose-400" : "text-slate-400"
@@ -43,15 +44,15 @@ export function RuleEditorCard({ rule, onUpdate, onDelete }: RuleEditorCardProps
                     >
                         ~{estTokens} / {QUESTION_MAX_TOKENS} tokens
                     </span>
-                </div>
+                </span>
                 <input
                     type="text"
-                    value={rule.question}
-                    placeholder="Does this text contain ...?"
-                    onChange={(e) => onUpdate({ question: e.target.value })}
+                    value={rule.topic}
+                    placeholder="e.g. wars"
+                    onChange={(e) => onUpdate({ topic: e.target.value })}
                     className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[13px] text-slate-900 focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-600/20 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
                 />
-            </div>
+            </label>
         </article>
     );
 }

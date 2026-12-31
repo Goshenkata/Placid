@@ -1,5 +1,6 @@
+import { topicQuestion } from "../../../shared/topicPrompt.ts";
 import { Switch } from "../components/Switch.tsx";
-import type { FilterRule } from "../uiState.ts";
+import { type FilterRule, isActiveRule } from "../uiState.ts";
 
 type PopupRuleListProps = {
     rules: FilterRule[];
@@ -9,7 +10,7 @@ type PopupRuleListProps = {
 };
 
 export function PopupRuleList({ rules, threshold, matchesByRule, onToggleRule }: PopupRuleListProps) {
-    const enabledCount = rules.filter((r) => r.enabled).length;
+    const activeCount = rules.filter(isActiveRule).length;
 
     return (
         <section
@@ -25,7 +26,7 @@ export function PopupRuleList({ rules, threshold, matchesByRule, onToggleRule }:
                         P(yes) ≥ {Math.round(threshold * 100)}%
                     </span>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">
-                        {enabledCount} of {rules.length}
+                        {activeCount} of {rules.length}
                     </span>
                 </div>
             </div>
@@ -55,7 +56,7 @@ export function PopupRuleList({ rules, threshold, matchesByRule, onToggleRule }:
                                         )}
                                     </div>
                                     <div className="mt-0.5 line-clamp-2 text-[11.5px] text-slate-600 dark:text-slate-400">
-                                        {rule.question}
+                                        {topicQuestion(rule.topic) || "No topic entered"}
                                     </div>
                                 </div>
 

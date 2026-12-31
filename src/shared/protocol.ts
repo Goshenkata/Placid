@@ -1,4 +1,5 @@
 import type { ModelState } from "../models/modelTypes.ts";
+import { normalizeTopic } from "./topicPrompt.ts";
 
 export type PipelineKind = "discriminative" | "embedding-llm";
 export type BackendKind = "webgpu" | "wasm" | "unknown";
@@ -9,9 +10,13 @@ export const THRESHOLD_STEPS = [0.5, 0.75, 0.9] as const;
 export type FilterRule = {
     id: string;
     label: string;
-    question: string;
+    topic: string;
     enabled: boolean;
 };
+
+export function isActiveRule(rule: FilterRule): boolean {
+    return rule.enabled && normalizeTopic(rule.topic) !== "";
+}
 
 export type PlacidSettings = {
     enabled: boolean;
@@ -74,13 +79,23 @@ export const DEFAULT_SETTINGS: PlacidSettings = {
 
 /** Should pages on this site be filtered? Without an active rule there is nothing to look for. */
 export function isFilteringOn(settings: PlacidSettings, domain: string): boolean {
-    const hasActiveRule = settings.rules.some((rule) => rule.enabled);
+    const hasActiveRule = settings.rules.some(isActiveRule);
     return settings.enabled && hasActiveRule && !settings.pausedDomains.includes(domain);
 }
 
 function snapThreshold(value: unknown): number {
     if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_SETTINGS.threshold;
     return THRESHOLD_STEPS.reduce((best, step) => (Math.abs(step - value) < Math.abs(best - value) ? step : best));
+}
+
+// Older versions stored the entire question in each rule.
+function readRule(rule: FilterRule | (Omit<FilterRule, "topic"> & { question: string })): FilterRule {
+    if ("topic" in rule) return rule;
+    const { question, ...rest } = rule;
+    const topic = question === "Does this text discuss a topic I want to hide?"
+        ? ""
+        : normalizeTopic(question);
+    return { ...rest, topic };
 }
 
 function mergeSettings(saved: Partial<PlacidSettings> | undefined): PlacidSettings {
@@ -95,7 +110,7 @@ function mergeSettings(saved: Partial<PlacidSettings> | undefined): PlacidSettin
         ...saved,
         threshold: snapThreshold(saved.threshold),
         intelligenceMode,
-        rules: Array.isArray(saved.rules) ? saved.rules : structuredClone(DEFAULT_SETTINGS.rules),
+        rules: Array.isArray(saved.rules) ? saved.rules.map(readRule) : structuredClone(DEFAULT_SETTINGS.rules),
         pausedDomains: Array.isArray(saved.pausedDomains) ? saved.pausedDomains : [...DEFAULT_SETTINGS.pausedDomains],
     };
 }

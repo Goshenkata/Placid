@@ -5,7 +5,7 @@ import { ReportedModel } from "../src/background/reportedModel.ts";
 import type { Model, ModelState, ScoringSession } from "../src/models/modelTypes.ts";
 import { DEFAULT_SETTINGS, isFilteringOn, isModelRequest, type ModelStatusSnapshot } from "../src/shared/protocol.ts";
 
-const SPORTS_RULE = { id: "1", label: "Sports", question: "sports?", enabled: true };
+const SPORTS_RULE = { id: "1", label: "Sports", topic: "sports", enabled: true };
 const SETTINGS = { ...DEFAULT_SETTINGS, rules: [SPORTS_RULE] };
 
 /** Finds only "football" bad; its first `failures` loads fail. */
