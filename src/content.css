@@ -1,0 +1,5 @@
+[data-placid-hidden] {
+    filter: blur(12px) !important;
+    cursor: pointer !important;
+    user-select: none !important;
+}
