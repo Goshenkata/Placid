@@ -86,7 +86,7 @@ export function OptionsApp() {
                             </span>
                             <StatusPill state={modelStatus.state} />
                         </div>
-                        <GpuStatus backend={modelStatus.backend} />
+                        <GpuStatus status={modelStatus} />
                         {modelActionLabel && (
                             <button
                                 type="button"

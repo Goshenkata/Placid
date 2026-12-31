@@ -22,7 +22,7 @@ export function ModelStatusCard({ status, loading, onLoadClick }: ModelStatusCar
                 <span className="text-[12.5px] font-semibold">Local AI</span>
                 <StatusPill state={status.state} />
             </div>
-            <GpuStatus backend={status.backend} />
+            <GpuStatus status={status} />
 
             {showProgress && (
                 <div className="flex flex-col gap-1">

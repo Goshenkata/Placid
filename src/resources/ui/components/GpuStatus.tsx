@@ -1,8 +1,8 @@
-import type { BackendKind } from "../uiState.ts";
+import type { ModelStatusSnapshot } from "../uiState.ts";
 
-export function GpuStatus({ backend }: { backend: BackendKind }) {
-    if (backend === "unknown") return null;
-    if (backend === "webgpu") {
+export function GpuStatus({ status }: { status: ModelStatusSnapshot }) {
+    if (status.state !== "ready" || status.backend === "unknown") return null;
+    if (status.backend === "webgpu") {
         return (
             <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400">
                 <span aria-hidden="true">⚡</span> GPU acceleration enabled
