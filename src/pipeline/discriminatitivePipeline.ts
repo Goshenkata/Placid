@@ -1,3 +1,4 @@
+import { splitText } from "../fragmentation/splitText.ts";
 import type { ScoringSession } from "../models/modelTypes.ts";
 import type { FilterRule } from "../shared/protocol.ts";
 import type { Pipeline } from "./pipeline.ts";
@@ -14,11 +15,13 @@ export class DiscriminativePipeline implements Pipeline {
         this.threshold = threshold;
     }
 
-    /** True as soon as one rule matches. */
+    /** True as soon as one rule matches one piece of the text. */
     async shouldHide(text: string): Promise<boolean> {
-        for (const rule of this.rules) {
-            const score = await this.model.score(text, rule.question);
-            if (score >= this.threshold) return true;
+        for (const piece of splitText(text)) {
+            for (const rule of this.rules) {
+                const score = await this.model.score(piece, rule.question);
+                if (score >= this.threshold) return true;
+            }
         }
         return false;
     }

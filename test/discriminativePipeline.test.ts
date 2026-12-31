@@ -37,3 +37,20 @@ test("skips disabled rules and stops at the first match", async () => {
     assert.equal(await pipeline.shouldHide("text"), true);
     assert.deepEqual(model.askedQuestions, ["first"]);
 });
+
+test("hides a long text when only its last piece matches", async () => {
+    const askedTexts: string[] = [];
+    const model = {
+        score: async (text: string) => {
+            askedTexts.push(text);
+            return text.includes("bad") ? 1 : 0;
+        },
+    };
+    const pipeline = new DiscriminativePipeline(model, [rule("sports")], 0.75);
+    const longGoodText = "This sentence is good. ".repeat(40);
+
+    assert.equal(await pipeline.shouldHide(longGoodText), false);
+    askedTexts.length = 0;
+    assert.equal(await pipeline.shouldHide(longGoodText + "This one is bad."), true);
+    assert.equal(askedTexts.length, 2);
+});
