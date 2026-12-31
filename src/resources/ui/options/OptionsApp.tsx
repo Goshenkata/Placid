@@ -5,7 +5,6 @@ import { Switch } from "../components/Switch.tsx";
 import { usePlacidState } from "../hooks/usePlacidState.ts";
 import {
     MODEL_STATE_INFO,
-    formatBackendLabel,
     type IntelligenceMode,
     type PipelineKind,
 } from "../uiState.ts";
@@ -59,7 +58,7 @@ export function OptionsApp() {
             <div className="mx-auto grid max-w-5xl grid-cols-1 items-start gap-6 px-5 pt-6 pb-12 md:grid-cols-[220px_minmax(0,1fr)]">
                 {/* Sidebar */}
                 <aside className="flex flex-col gap-4 md:sticky md:top-6">
-                    <BrandMark subtitle="v0.1.0 · Local AI Filter" />
+                    <BrandMark subtitle="Topic filter" />
 
                     <nav aria-label="Settings sections" className="flex flex-col gap-1">
                         {NAV_ITEMS.map((item) => (
@@ -86,10 +85,6 @@ export function OptionsApp() {
                             </span>
                             <StatusPill state={modelStatus.state} />
                         </div>
-                        <div className="font-mono text-xs">d1-omni-600M</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {formatBackendLabel(modelStatus.backend)}
-                        </div>
                         {modelActionLabel && (
                             <button
                                 type="button"
@@ -101,7 +96,7 @@ export function OptionsApp() {
                             </button>
                         )}
                         <div className="flex items-center justify-between border-t border-slate-200/80 pt-2 dark:border-slate-800">
-                            <span className="text-xs font-medium">Global Filter</span>
+                            <span className="text-xs font-medium">Enable filtering</span>
                             <Switch
                                 size="sm"
                                 checked={settings.enabled}

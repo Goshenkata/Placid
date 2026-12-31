@@ -56,7 +56,7 @@ export function RuleEditorCard({ rule, onUpdate, onDelete }: RuleEditorCardProps
                 onBlur={finishEditing}
                 className="min-w-0 rounded-md px-2 py-1.5 text-[13px] font-semibold focus:ring-2 focus:ring-teal-600/30 focus:outline-none"
             />
-            <label className="group col-span-2 row-start-2 flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[13px] focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/20 lg:col-span-1 lg:col-start-2 lg:row-start-1 dark:border-slate-700 dark:bg-slate-950">
+            <label className="col-span-2 row-start-2 flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[13px] focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/20 lg:col-span-1 lg:col-start-2 lg:row-start-1 dark:border-slate-700 dark:bg-slate-950">
                 <span className="shrink-0 text-slate-600 dark:text-slate-400">{TOPIC_PROMPT}</span>
                 <input
                     type="text"
@@ -67,9 +67,7 @@ export function RuleEditorCard({ rule, onUpdate, onDelete }: RuleEditorCardProps
                     onBlur={finishEditing}
                     className="min-w-0 flex-1 bg-transparent outline-none"
                 />
-                <span className={`text-[11px] tabular-nums ${overLimit ? "font-semibold text-rose-600" : "hidden text-slate-400 group-focus-within:inline"}`}>
-                    ~{estTokens}/{QUESTION_MAX_TOKENS}
-                </span>
+                {overLimit && <span className="text-xs text-rose-600">Try a shorter topic</span>}
             </label>
             <div className="flex items-center gap-2">
                 <Switch size="sm" checked={rule.enabled} onChange={(enabled) => onUpdate({ enabled })} />

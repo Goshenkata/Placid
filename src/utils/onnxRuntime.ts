@@ -9,7 +9,7 @@ export function configureOnnxRuntime(useGpu: boolean): void {
     const runtime = useGpu ? "ort-wasm-simd-threaded.asyncify" : "ort-wasm-simd-threaded";
     // The bundle step copies both builds to dist/ort/.
     const extensionFolder = globalThis.chrome?.runtime?.getURL?.("dist/ort/");
-    const folder = extensionFolder ?? "/dist/ort/"; // the second is for pages outside an extension
+    const folder = extensionFolder ?? `${globalThis.location?.origin ?? ""}/dist/ort/`;
     wasmSettings.wasmPaths = {
         mjs: `${folder}${runtime}.mjs`,
         wasm: `${folder}${runtime}.wasm`,

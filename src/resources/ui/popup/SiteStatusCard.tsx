@@ -25,10 +25,10 @@ export function SiteStatusCard({
     const scannedCount = tabStats?.scannedCount ?? 0;
 
     let statusLabel = "Ready on this page";
-    if (!activeTab.filterable) statusLabel = "Not a web page";
+    if (!activeTab.filterable) statusLabel = "Unavailable here";
     else if (!enabled) statusLabel = "Placid is off";
     else if (isSitePaused) statusLabel = "Paused on this site";
-    else if (modelState !== "ready") statusLabel = "Load model to filter";
+    else if (modelState !== "ready") statusLabel = "Waiting for filter";
     else if (scannedCount > 0) statusLabel = `Scanned ${scannedCount} blocks`;
 
     return (

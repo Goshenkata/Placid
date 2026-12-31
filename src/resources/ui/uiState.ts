@@ -1,7 +1,6 @@
 import type { ModelState } from "../../models/modelTypes.ts";
 import { detectBackend } from "../../utils/webgpu.ts";
 import {
-    type BackendKind,
     type ModelRequest,
     type ModelStatusSnapshot,
     type RuntimeRequest,
@@ -26,46 +25,40 @@ export {
     type TabFilterStats,
 } from "../../shared/protocol.ts";
 
-export function formatBackendLabel(backend: BackendKind): string {
-    if (backend === "webgpu") return "WebGPU";
-    if (backend === "wasm") return "CPU · WASM";
-    return "Detecting…";
-}
-
 export const MODEL_STATE_INFO: Record<
     ModelState,
     { badge: string; detail: (status: ModelStatusSnapshot) => string; buttonLabel?: string }
 > = {
     unknown: {
         badge: "Checking",
-        detail: () => "Checking browser cache for d1-omni-600M weights…",
+        detail: () => "Checking for a download…",
     },
     "not-downloaded": {
         badge: "Not downloaded",
-        detail: () => "Download d1-omni-600M (~0.24 GB) once for local filtering.",
-        buttonLabel: "Download & Load",
+        detail: () => "One-time download for offline filtering.",
+        buttonLabel: "Download",
     },
     downloading: {
         badge: "Downloading",
-        detail: () => "Downloading d1-omni-600M weights into browser cache…",
+        detail: () => "Keep your browser open.",
     },
     downloaded: {
-        badge: "Cached",
-        detail: () => "Weights are cached locally and ready to load into memory.",
-        buttonLabel: "Load Model",
+        badge: "Downloaded",
+        detail: () => "Ready to start filtering.",
+        buttonLabel: "Start",
     },
     loading: {
         badge: "Loading",
-        detail: (s) => `Initializing ONNX session on ${formatBackendLabel(s.backend)}…`,
+        detail: () => "Starting the filter…",
     },
     ready: {
         badge: "Ready",
-        detail: (s) => `d1-omni-600M running locally on ${formatBackendLabel(s.backend)}.`,
+        detail: () => "Ready to filter on this device.",
     },
     error: {
         badge: "Error",
         detail: (s) => (s.error ? `Load failed: ${s.error}` : "Could not initialize model (network or device error)."),
-        buttonLabel: "Retry Load",
+        buttonLabel: "Retry",
     },
 };
 
@@ -105,7 +98,8 @@ export async function getActiveTabInfo(): Promise<{ tabId: number | null; domain
     if (!tab?.url) return { tabId, domain: "Browser page", filterable: false };
 
     const { protocol, hostname } = new URL(tab.url);
-    return { tabId, domain: hostname || protocol.replace(":", ""), filterable: protocol === "http:" || protocol === "https:" };
+    const filterable = protocol === "http:" || protocol === "https:";
+    return { tabId, domain: filterable ? hostname : "Browser page", filterable };
 }
 
 export async function fetchTabStats(tabId: number | null): Promise<TabFilterStats | null> {

@@ -50,17 +50,18 @@ export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
             if (currentSettings.current === DEFAULT_SETTINGS) applySettings(loaded);
         });
 
-        void (async () => {
-            const [tab, status] = await Promise.all([getActiveTabInfo(), fetchModelStatus()]);
-            if (!mounted) return;
-            setActiveTab(tab);
-            setModelStatus(status);
+        void fetchModelStatus().then((status) => {
+            if (mounted) setModelStatus(status);
+        });
 
-            if (options.pollTabStats) {
+        if (options.pollTabStats) {
+            void getActiveTabInfo().then(async (tab) => {
+                if (!mounted) return;
+                setActiveTab(tab);
                 const stats = await fetchTabStats(tab.tabId);
                 if (mounted) setTabStats(stats);
-            }
-        })();
+            });
+        }
 
         onModelStatusUpdated((status) => {
             if (mounted) setModelStatus(status);
