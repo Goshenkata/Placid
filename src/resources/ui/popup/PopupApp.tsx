@@ -37,10 +37,10 @@ export function PopupApp() {
     };
 
     return (
-        <div className="flex min-h-[480px] w-[368px] flex-col gap-2.5 bg-slate-50 p-3 text-[13.5px] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <div className="flex w-[368px] flex-col gap-2.5 bg-slate-50 p-3 text-[13.5px] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
             {/* Header */}
             <header className="flex items-center justify-between px-0.5 pb-0.5">
-                <BrandMark subtitle="Local AI Context Filter" />
+                <BrandMark subtitle="Topic filter" />
                 <div className="flex items-center gap-2">
                     <Switch
                         checked={settings.enabled}
@@ -83,20 +83,24 @@ export function PopupApp() {
 
             <PopupRuleList
                 rules={settings.rules}
-                threshold={settings.threshold}
+                onSave={({ id, label, topic }) => updateAndSaveSettings((prev) => ({
+                    ...prev,
+                    rules: id
+                        ? prev.rules.map((rule) => rule.id === id ? { ...rule, label, topic } : rule)
+                        : [{ id: crypto.randomUUID(), label, topic, enabled: true }, ...prev.rules],
+                }))}
                 matchesByRule={tabStats?.matchesByRule ?? {}}
                 onToggleRule={handleToggleRule}
             />
 
             <ModelStatusCard
-                compact
                 status={modelStatus}
                 loading={loadingModel}
                 onLoadClick={() => void triggerModelLoad()}
             />
 
             <footer className="mt-auto flex items-center justify-between px-0.5 pt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                <span>Runs 100% on-device</span>
+                <span>Runs on this device</span>
                 <button
                     type="button"
                     onClick={openOptionsView}

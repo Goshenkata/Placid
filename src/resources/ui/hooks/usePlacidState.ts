@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     DEFAULT_SETTINGS,
     fetchModelStatus,
@@ -22,6 +22,7 @@ export type ActiveTabInfo = {
 
 export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
     const [settings, setSettings] = useState<PlacidSettings>(DEFAULT_SETTINGS);
+    const currentSettings = useRef(settings);
     const [modelStatus, setModelStatus] = useState<ModelStatusSnapshot>({
         state: "unknown",
         progress: 0,
@@ -38,26 +39,29 @@ export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
     useEffect(() => {
         let mounted = true;
 
-        void (async () => {
-            const [loadedSettings, tab, status] = await Promise.all([
-                loadSettings(),
-                getActiveTabInfo(),
-                fetchModelStatus(),
-            ]);
+        function applySettings(updated: PlacidSettings) {
             if (!mounted) return;
-            setSettings(loadedSettings);
-            setActiveTab(tab);
-            setModelStatus(status);
+            currentSettings.current = updated;
+            setSettings(updated);
+        }
 
-            if (options.pollTabStats) {
+        onSettingsChanged(applySettings);
+        void loadSettings().then((loaded) => {
+            if (currentSettings.current === DEFAULT_SETTINGS) applySettings(loaded);
+        });
+
+        void fetchModelStatus().then((status) => {
+            if (mounted) setModelStatus(status);
+        });
+
+        if (options.pollTabStats) {
+            void getActiveTabInfo().then(async (tab) => {
+                if (!mounted) return;
+                setActiveTab(tab);
                 const stats = await fetchTabStats(tab.tabId);
                 if (mounted) setTabStats(stats);
-            }
-        })();
-
-        onSettingsChanged((updated) => {
-            if (mounted) setSettings(updated);
-        });
+            });
+        }
 
         onModelStatusUpdated((status) => {
             if (mounted) setModelStatus(status);
@@ -77,12 +81,11 @@ export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
         return () => window.clearInterval(id);
     }, [options.pollTabStats, activeTab.tabId]);
 
-    const updateAndSaveSettings = useCallback(async (updater: (prev: PlacidSettings) => PlacidSettings) => {
-        setSettings((prev) => {
-            const next = updater(prev);
-            void saveSettings(next);
-            return next;
-        });
+    const updateAndSaveSettings = useCallback((updater: (prev: PlacidSettings) => PlacidSettings) => {
+        const next = updater(currentSettings.current);
+        currentSettings.current = next;
+        setSettings(next);
+        return saveSettings(next);
     }, []);
 
     const triggerModelLoad = useCallback(async () => {
