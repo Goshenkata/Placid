@@ -1,13 +1,10 @@
-import { isModelRequest, loadSettings, type ForwardedRequest, type ModelRequest } from "../shared/protocol.ts";
+import { loadSettings, type ForwardedRequest, type ModelRequest } from "../shared/protocol.ts";
+import { onModelRequest } from "./modelRequests.ts";
 
 // Chrome stops this script when idle, which would unload the model. So the model lives in a hidden "offscreen" page.
 const OFFSCREEN_PAGE = "src/background/offscreen.html";
 
-chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
-    if (!isModelRequest(message)) return false;
-    void forwardToOffscreenPage(message).then(sendResponse);
-    return true; // the answer comes later
-});
+onModelRequest(forwardToOffscreenPage);
 
 async function forwardToOffscreenPage(request: ModelRequest): Promise<unknown> {
     await openOffscreenPage();

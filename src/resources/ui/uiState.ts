@@ -8,7 +8,6 @@ import {
     type ModelStatusSnapshot,
     type PlacidSettings,
     type RuntimeRequest,
-    type ScoreResponse,
     type StatusResponse,
     type TabFilterStats,
 } from "../../shared/protocol.ts";
@@ -97,25 +96,25 @@ export async function fetchModelStatus(): Promise<ModelStatusSnapshot> {
             if (res?.ok) return res.status;
             if (res && !res.ok) return fallbackModelStatus(res.error);
         } catch {
-            // Background message handler is not wired yet — use clean local fallback status.
+            // The background did not answer: use the fallback below.
         }
     }
     return fallbackModelStatus();
 }
 
+/** Loads the model, then asks for the status again, because the user may have switched models while waiting. */
 export async function requestModelLoad(): Promise<ModelStatusSnapshot> {
     if (hasExtensionRuntime()) {
         try {
             const res = (await chrome.runtime.sendMessage({
                 type: "placid:load-model",
             } satisfies RuntimeRequest)) as StatusResponse | undefined;
-            if (res?.ok) return res.status;
-            if (res && !res.ok) return fallbackModelStatus(res.error);
+            if (res) return fetchModelStatus(); // also covers a failed load, which is part of the status
         } catch {
-            // Background message handler is not wired yet.
+            // The background did not answer: use the fallback below.
         }
     }
-    return fallbackModelStatus("Background model handler is not connected yet.");
+    return fallbackModelStatus("The extension's background did not answer.");
 }
 
 export async function requestSetDtype(dtype: ModelQuantization): Promise<ModelStatusSnapshot> {
@@ -127,36 +126,24 @@ export async function requestSetDtype(dtype: ModelQuantization): Promise<ModelSt
             } satisfies RuntimeRequest)) as StatusResponse | undefined;
             if (res?.ok) return res.status;
         } catch {
-            // Background message handler is not wired yet.
+            // The background did not answer: use the fallback below.
         }
     }
     const status = await fallbackModelStatus();
     return { ...status, dtype };
 }
 
-export async function requestScore(text: string, question: string): Promise<ScoreResponse> {
-    if (hasExtensionRuntime()) {
-        try {
-            const res = (await chrome.runtime.sendMessage({
-                type: "placid:score",
-                text,
-                question,
-            } satisfies RuntimeRequest)) as ScoreResponse | undefined;
-            if (res) return res;
-        } catch {
-            // Background message handler is not wired yet.
-        }
-    }
-    return { ok: false, error: "Background model handler is not connected yet." };
-}
-
+/** Both model sizes report their status, but the UI shows only the selected one. */
 export function onModelStatusUpdated(listener: (status: ModelStatusSnapshot) => void): void {
     if (!hasExtensionRuntime() || !chrome.runtime.onMessage) return;
     chrome.runtime.onMessage.addListener((message: RuntimeRequest) => {
-        if (message && message.type === "placid:status-update") {
-            listener(message.status);
-        }
+        if (message.type === "placid:status-update") void passOnIfSelected(message.status, listener);
     });
+}
+
+async function passOnIfSelected(status: ModelStatusSnapshot, listener: (status: ModelStatusSnapshot) => void): Promise<void> {
+    const { dtype } = await loadSettings();
+    if (status.dtype === dtype) listener(status);
 }
 
 export async function getActiveTabInfo(): Promise<{ tabId: number | null; domain: string; filterable: boolean }> {

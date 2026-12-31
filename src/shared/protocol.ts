@@ -39,34 +39,11 @@ export type TabFilterStats = {
     matchesByRule: Record<string, number>;
 };
 
-export type ScoreBatchItem = {
-    id: string;
-    text: string;
-};
-
-export type ScoreBatchRule = {
-    id: string;
-    question: string;
-};
-
-export type ScoreBatchMatch = {
-    id: string;
-    ruleId: string;
-    probability: number;
-};
-
 export type RuntimeRequest =
     | { type: "placid:should-hide"; text: string }
     | { type: "placid:get-status" }
     | { type: "placid:load-model" }
     | { type: "placid:set-dtype"; dtype: ModelQuantization }
-    | { type: "placid:score"; text: string; question: string }
-    | {
-          type: "placid:score-batch";
-          items: ScoreBatchItem[];
-          rules: ScoreBatchRule[];
-          threshold: number;
-      }
     | { type: "placid:status-update"; status: ModelStatusSnapshot }
     | { type: "placid:report-tab-stats"; stats: TabFilterStats }
     | { type: "placid:get-tab-stats"; tabId: number }
@@ -85,8 +62,6 @@ export type ForwardedRequest = { type: "placid:forwarded"; request: ModelRequest
 
 export type ErrorResponse = { ok: false; error: string };
 export type ShouldHideResponse = { ok: true; hide: boolean } | ErrorResponse;
-export type ScoreResponse = { ok: true; probability: number } | { ok: false; error: string };
-export type ScoreBatchResponse = { ok: true; matches: ScoreBatchMatch[] } | { ok: false; error: string };
 export type StatusResponse = { ok: true; status: ModelStatusSnapshot } | ErrorResponse;
 
 export const SETTINGS_STORAGE_KEY = "placid_settings_v1";

@@ -20,7 +20,7 @@ export class ModelRequestHandler {
                     return { ok: true, hide: await pipeline.shouldHide(request.text) };
                 }
                 case "placid:load-model":
-                    await d1.load();
+                    await d1.retry();
                     return { ok: true, status: await d1.getStatus() };
                 case "placid:get-status":
                     return { ok: true, status: await d1.getStatus() };

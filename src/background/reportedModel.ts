@@ -19,10 +19,16 @@ export class ReportedModel {
         this.reportStatus = reportStatus;
     }
 
-    /** Downloads the model if needed and loads it. After a failure, the next call tries again. */
+    /** Downloads the model if needed and loads it. A failed load stays failed until retry(), so not every text starts a new one. */
     load(): Promise<ScoringSession> {
         this.sharedLoad ??= this.loadAndReport();
         return this.sharedLoad;
+    }
+
+    /** Like load(), but starts over if the last load failed. */
+    retry(): Promise<ScoringSession> {
+        if (this.error !== undefined) this.sharedLoad = null;
+        return this.load();
     }
 
     async getStatus(): Promise<ModelStatusSnapshot> {
@@ -36,7 +42,6 @@ export class ReportedModel {
         try {
             return await this.model.load((percent) => this.updateProgress(Math.floor(percent)));
         } catch (error) {
-            this.sharedLoad = null;
             this.error = errorMessage(error);
             throw error;
         } finally {

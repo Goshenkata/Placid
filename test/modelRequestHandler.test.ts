@@ -75,6 +75,20 @@ test("reports each percent once, and ends with ready", async () => {
     assert.equal(reports.at(-1)?.state, "ready");
 });
 
+test("after a failed load, only the load button tries again", async () => {
+    const model = fakeModel(1);
+    const { handler } = handlerFor(model);
+    const ask = () => handler.answer({ type: "placid:should-hide", text: "football" }, SETTINGS);
+
+    assert.deepEqual(await ask(), { ok: false, error: "offline" });
+    assert.deepEqual(await ask(), { ok: false, error: "offline" });
+    assert.equal(model.loads, 1);
+
+    await handler.answer({ type: "placid:load-model" }, SETTINGS);
+    assert.deepEqual(await ask(), { ok: true, hide: true });
+    assert.equal(model.loads, 2);
+});
+
 test("answers with the error when loading fails, and tries again next time", async () => {
     const { handler, reports } = handlerFor(fakeModel(1));
     assert.deepEqual(await handler.answer({ type: "placid:load-model" }, SETTINGS), { ok: false, error: "offline" });
