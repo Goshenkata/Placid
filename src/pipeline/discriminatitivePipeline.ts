@@ -19,10 +19,19 @@ export class DiscriminativePipeline implements Pipeline {
     async shouldHide(text: string): Promise<boolean> {
         for (const piece of splitText(text)) {
             for (const rule of this.rules) {
-                const score = await this.model.score(piece, rule.question);
-                if (score >= this.threshold) return true;
+                if (await this.matches(piece, rule)) return true;
             }
         }
         return false;
+    }
+
+    /** A rule the model can't handle (for example, too long) doesn't match, so the other rules still count. */
+    private async matches(piece: string, rule: FilterRule): Promise<boolean> {
+        try {
+            return (await this.model.score(piece, rule.question)) >= this.threshold;
+        } catch (error) {
+            console.warn(`Placid skipped the rule "${rule.label}"`, error);
+            return false;
+        }
     }
 }

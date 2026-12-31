@@ -1,6 +1,6 @@
 import { HtmlFragmenter, type Fragment } from "../fragmentation/htmlFragmenter.ts";
 import type { Pipeline } from "../pipeline/pipeline.ts";
-import { findElementsToHide } from "./elementsToHide.ts";
+import { findElementsToHide, withAncestors } from "./elementsToHide.ts";
 
 /** Marks hidden elements; src/content.css blurs them. */
 export const HIDDEN_ATTRIBUTE = "data-placid-hidden";
@@ -17,6 +17,8 @@ export class PageFilter {
 
     private fragments: Fragment[] = []; // what is on the page now
     private readonly verdicts = new Map<string, boolean>(); // cache: text -> should it be hidden?
+    private hiddenElements = new Set<Element>(); // includes elements the site took off the page for now
+    private readonly revealedElements = new WeakSet<Element>(); // clicked by the user, never hidden again
     private isJudging = false;
     private pageReadTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -88,7 +90,8 @@ export class PageFilter {
         event.preventDefault();
         event.stopPropagation();
 
-        // The user overrules the model, so these texts now count as good.
+        // The user overrules the model: the element stays visible, and its texts now count as good.
+        this.revealedElements.add(hiddenElement);
         for (const fragment of this.fragments) {
             if (hiddenElement.contains(fragment.element)) this.verdicts.set(fragment.text, false);
         }
@@ -96,14 +99,21 @@ export class PageFilter {
     };
 
     private updateHiddenElements(): void {
-        const isBad = (fragment: Fragment) => this.verdicts.get(fragment.text) === true;
+        const isBad = (fragment: Fragment) => this.verdicts.get(fragment.text) === true && !this.isRevealed(fragment);
         const elementsToHide = findElementsToHide(this.root, this.fragments, isBad);
 
-        for (const element of this.root.querySelectorAll(`[${HIDDEN_ATTRIBUTE}]`)) {
+        // The page can also have marked elements we don't know, when the site copies a hidden one.
+        const markedElements = this.root.querySelectorAll(`[${HIDDEN_ATTRIBUTE}]`);
+        for (const element of [...this.hiddenElements, ...markedElements]) {
             if (!elementsToHide.has(element)) element.removeAttribute(HIDDEN_ATTRIBUTE);
         }
         for (const element of elementsToHide) {
             element.setAttribute(HIDDEN_ATTRIBUTE, "");
         }
+        this.hiddenElements = elementsToHide;
+    }
+
+    private isRevealed(fragment: Fragment): boolean {
+        return withAncestors(fragment.element, this.root).some((element) => this.revealedElements.has(element));
     }
 }

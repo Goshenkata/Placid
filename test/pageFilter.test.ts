@@ -138,3 +138,35 @@ test("revealed content stays visible after the page changes", async (t) => {
     await wait(LONGER_THAN_PAGE_CHANGE_DELAY_MS);
     assert.deepEqual(hiddenIds(page), ["c"]);
 });
+
+test("never hides a display: contents wrapper, because a blur has no effect on it", async (t) => {
+    const page = openFakePage(`
+        <p>good</p>
+        <div id="wrapper" style="display: contents"><p id="a">bad 1</p><p id="b">bad 2</p></div>`);
+    await filterPage(t, page, new FakePipeline());
+    assert.deepEqual(hiddenIds(page), ["a", "b"]);
+});
+
+test("revealed content stays visible when its text changes", async (t) => {
+    const page = openFakePage("<p>good</p><div id='post'><p id='text'>bad post...</p></div>");
+    await filterPage(t, page, new FakePipeline());
+    assert.deepEqual(hiddenIds(page), ["post"]);
+
+    const text = page.querySelector<HTMLElement>("#text")!;
+    text.click();
+    text.textContent = "bad post, now with its full text"; // like "See more"
+    await wait(LONGER_THAN_PAGE_CHANGE_DELAY_MS);
+    assert.deepEqual(hiddenIds(page), []);
+});
+
+test("stop() also shows elements that are off the page at that moment", async (t) => {
+    const page = openFakePage("<p>good</p><div id='tab'><p>good</p><p id='b'>bad</p></div>");
+    const filter = await filterPage(t, page, new FakePipeline());
+    assert.deepEqual(hiddenIds(page), ["b"]);
+
+    const tab = page.querySelector("#tab")!;
+    tab.remove();
+    filter.stop();
+    page.append(tab);
+    assert.deepEqual(hiddenIds(page), []);
+});

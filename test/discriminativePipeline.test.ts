@@ -54,3 +54,18 @@ test("hides a long text when only its last piece matches", async () => {
     assert.equal(await pipeline.shouldHide(longGoodText + "This one is bad."), true);
     assert.equal(askedTexts.length, 2);
 });
+
+test("skips a rule the model can't handle, and still asks the others", async (t) => {
+    t.mock.method(console, "warn", () => {});
+    const model = {
+        score: async (_text: string, question: string) => {
+            if (question === "too long") throw new Error("Rule is 120 tokens");
+            return question === "sports" ? 1 : 0;
+        },
+    };
+    const matching = new DiscriminativePipeline(model, [rule("too long"), rule("sports")], 0.75);
+    assert.equal(await matching.shouldHide("text"), true);
+
+    const notMatching = new DiscriminativePipeline(model, [rule("too long"), rule("politics")], 0.75);
+    assert.equal(await notMatching.shouldHide("text"), false);
+});
