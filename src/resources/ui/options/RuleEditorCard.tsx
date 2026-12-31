@@ -1,5 +1,6 @@
+import { TOPIC_PROMPT, topicQuestion } from "../../../shared/topicPrompt.ts";
 import { Switch } from "../components/Switch.tsx";
-import { QUESTION_MAX_TOKENS, estimateQuestionTokens, topicQuestion, type FilterRule } from "../uiState.ts";
+import { QUESTION_MAX_TOKENS, estimateQuestionTokens, type FilterRule } from "../uiState.ts";
 
 type RuleEditorCardProps = {
     rule: FilterRule;
@@ -35,7 +36,7 @@ export function RuleEditorCard({ rule, onUpdate, onDelete }: RuleEditorCardProps
 
             <label className="flex flex-col gap-1.5">
                 <span className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-400">
-                    <span>Is this text about…</span>
+                    <span>{TOPIC_PROMPT}…</span>
                     <span
                         className={`text-[11px] tabular-nums ${
                             overLimit ? "font-semibold text-rose-600 dark:text-rose-400" : "text-slate-400"

@@ -1,4 +1,5 @@
 import type { ModelState } from "../models/modelTypes.ts";
+import { normalizeTopic } from "./topicPrompt.ts";
 
 export type PipelineKind = "discriminative" | "embedding-llm";
 export type BackendKind = "webgpu" | "wasm" | "unknown";
@@ -13,20 +14,8 @@ export type FilterRule = {
     enabled: boolean;
 };
 
-function normalizeTopic(topic: string): string {
-    return topic.trim()
-        .replace(/^(?:is this (?:text )?about|does this text (?:discuss|contain))\s+/i, "")
-        .replace(/\?+$/, "")
-        .trim();
-}
-
-export function topicQuestion(topic: string): string {
-    const subject = normalizeTopic(topic);
-    return subject ? `Is this text about ${subject}?` : "";
-}
-
 export function isActiveRule(rule: FilterRule): boolean {
-    return rule.enabled && topicQuestion(rule.topic) !== "";
+    return rule.enabled && normalizeTopic(rule.topic) !== "";
 }
 
 export type PlacidSettings = {

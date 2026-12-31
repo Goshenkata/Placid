@@ -11,7 +11,7 @@ import {
 
 export {
     DEFAULT_SETTINGS,
-    topicQuestion,
+    isActiveRule,
     QUESTION_MAX_TOKENS,
     THRESHOLD_STEPS,
     loadSettings,

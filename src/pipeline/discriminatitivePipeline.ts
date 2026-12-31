@@ -1,5 +1,6 @@
 import type { ScoringSession } from "../models/modelTypes.ts";
-import { type FilterRule, isActiveRule, topicQuestion } from "../shared/protocol.ts";
+import { type FilterRule, isActiveRule } from "../shared/protocol.ts";
+import { topicQuestion } from "../shared/topicPrompt.ts";
 import type { Pipeline } from "./pipeline.ts";
 
 /** Asks one scoring model (d1-omni) about each rule. */
