@@ -33,33 +33,32 @@ export class HtmlFragmenter {
 }
 
 function fragmentBlock(block: Element, textNodes: Text[]): Fragment[] {
-    // Line breaks in the HTML are not sentence ends, so they become spaces. The length must stay the same for findRanges.
+    // Line breaks in the HTML are not sentence ends, so they become spaces. The length must stay the same to find the ranges.
     const blockText = textNodes.map((textNode) => textNode.data).join(" ").replace(/\s/g, " ");
 
     const fragments: Fragment[] = [];
-    let start = 0;
+    let pieceStart = 0;
+    let nodeStart = 0;
+    let nodeIndex = 0; // only moves forward, so a huge block stays fast
     for (const piece of splitText(blockText)) {
-        const end = start + piece.length;
+        const pieceEnd = pieceStart + piece.length;
+        const ranges: StaticRange[] = [];
+        while (nodeIndex < textNodes.length && nodeStart < pieceEnd) {
+            const textNode = textNodes[nodeIndex];
+            const startOffset = Math.max(pieceStart - nodeStart, 0);
+            const endOffset = Math.min(pieceEnd - nodeStart, textNode.length);
+            if (startOffset < endOffset) {
+                ranges.push(new StaticRange({ startContainer: textNode, startOffset, endContainer: textNode, endOffset }));
+            }
+            if (endOffset < textNode.length) break; // the rest of this node belongs to the next piece
+            nodeStart += textNode.length + 1; // + 1 for the space between two joined nodes
+            nodeIndex++;
+        }
         const text = cleanText(piece);
-        if (text) fragments.push({ element: block, text, ranges: findRanges(textNodes, start, end) });
-        start = end;
+        if (text) fragments.push({ element: block, text, ranges });
+        pieceStart = pieceEnd;
     }
     return fragments;
-}
-
-/** Where the characters `start` to `end` of the joined text nodes are on the page. */
-function findRanges(textNodes: Text[], start: number, end: number): StaticRange[] {
-    const ranges: StaticRange[] = [];
-    let nodeStart = 0;
-    for (const textNode of textNodes) {
-        const startOffset = Math.max(start - nodeStart, 0);
-        const endOffset = Math.min(end - nodeStart, textNode.length);
-        if (startOffset < endOffset) {
-            ranges.push(new StaticRange({ startContainer: textNode, startOffset, endContainer: textNode, endOffset }));
-        }
-        nodeStart += textNode.length + 1; // + 1 for the space between two joined nodes
-    }
-    return ranges;
 }
 
 function cleanText(text: string): string {
@@ -67,7 +66,7 @@ function cleanText(text: string): string {
 }
 
 /** Climbs out of inline elements, so "Hello <b>world</b>" stays one text. */
-function closestBlock(element: Element, root: Element): Element {
+export function closestBlock(element: Element, root: Element): Element {
     let block = element;
     while (block !== root && block.parentElement && isInline(block)) {
         block = block.parentElement;

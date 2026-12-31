@@ -213,9 +213,9 @@ test("a click on a blurred piece reveals only that piece", async (t) => {
         const ranges = Array.from(CSS.highlights.get(HIGHLIGHT_NAME)!);
         return [{ ranges: ranges.filter((range) => link.contains(range.startContainer) && x >= 10 && x <= 20) }];
     };
-    const { MouseEvent } = page.ownerDocument.defaultView!;
+    const { PointerEvent } = page.ownerDocument.defaultView!;
     const click = (element: Element, x: number) =>
-        element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x }));
+        element.dispatchEvent(new PointerEvent("click", { bubbles: true, cancelable: true, pointerType: "mouse", clientX: x }));
 
     assert.equal(click(link, 25), true); // next to the text: a normal click
     assert.equal(click(page.querySelector("button")!, 15), true); // a popup in front of the text: also a normal click
@@ -224,5 +224,74 @@ test("a click on a blurred piece reveals only that piece", async (t) => {
     assert.deepEqual(blurredTexts(), [LONG_BAD_TEXT]);
 
     filter.stop();
+    assert.deepEqual(blurredTexts(), []);
+});
+
+test("Enter on a link in a blurred piece reveals it first", async (t) => {
+    const page = openFakePage(`<p>${LONG_GOOD_TEXT} <a href="#opened">${LONG_BAD_TEXT}</a></p>`);
+    await filterPage(t, page, new FakePipeline());
+    const { PointerEvent } = page.ownerDocument.defaultView!;
+    const pressEnter = () => page.querySelector("a")!.dispatchEvent(new PointerEvent("click", { bubbles: true, cancelable: true }));
+
+    assert.equal(pressEnter(), false);
+    assert.deepEqual(blurredTexts(), []);
+    assert.equal(pressEnter(), true); // now it is a normal link again
+});
+
+test("a revealed piece stays visible when its block changes, and other bad pieces stay blurred", async (t) => {
+    const page = openFakePage(`<p>${LONG_BAD_TEXT} ${LONG_GOOD_TEXT} <a>${LONG_BAD_TEXT}!</a></p>`);
+    await filterPage(t, page, new FakePipeline());
+    page.querySelector("a")!.click();
+    assert.deepEqual(blurredTexts(), [LONG_BAD_TEXT]);
+
+    page.querySelector("a")!.textContent += " And a bad ending.";
+    await wait(LONGER_THAN_PAGE_CHANGE_DELAY_MS);
+    assert.deepEqual(blurredTexts(), [LONG_BAD_TEXT]);
+});
+
+test("pieces that were not judged yet are still judged after a reveal", async (t) => {
+    const page = openFakePage(`<p><a>${LONG_BAD_TEXT}</a> ${LONG_GOOD_TEXT} <b>${LONG_BAD_TEXT}!</b></p>`);
+    const link = page.querySelector("a")!;
+    const pipeline = new FakePipeline();
+    await filterPage(t, page, {
+        shouldHide: async (text) => {
+            if (text === LONG_GOOD_TEXT) link.click(); // the user is faster than the model
+            return pipeline.shouldHide(text);
+        },
+    });
+    assert.deepEqual(blurredTexts(), [`${LONG_BAD_TEXT}!`]);
+});
+
+test("hides a picture inside a bad piece, and a click on it reveals the piece", async (t) => {
+    const halfOfBadText = "This is a bad. ".repeat(16);
+    const page = openFakePage(`
+        <div>${LONG_GOOD_TEXT} ${halfOfBadText}<img id="inside">${halfOfBadText}
+            <p>good <img id="in-good-block"></p> ${LONG_GOOD_TEXT} <img id="after"></div>`);
+    await filterPage(t, page, new FakePipeline());
+    assert.deepEqual(hiddenIds(page), ["inside"]);
+
+    page.querySelector<HTMLElement>("#inside")!.click();
+    assert.deepEqual(hiddenIds(page), []);
+    assert.deepEqual(blurredTexts(), []);
+});
+
+test("a stopped filter does not touch what a new filter hides", async (t) => {
+    const page = openFakePage("<p>good</p><p id='b'>bad</p><div>bad <p>good</p></div>");
+    let answerOldFilter = (_isBad: boolean) => {};
+    const oldFilter = await filterPage(t, page, { shouldHide: () => new Promise((resolve) => (answerOldFilter = resolve)) });
+    oldFilter.stop();
+
+    await filterPage(t, page, new FakePipeline());
+    answerOldFilter(false);
+    await wait(0);
+    assert.deepEqual(hiddenIds(page), ["b"]);
+    assert.deepEqual(blurredTexts(), ["bad"]);
+});
+
+test("in high contrast mode, one bad piece hides its whole block", async (t) => {
+    const page = openFakePage(`<p id="long">${LONG_GOOD_TEXT} ${LONG_BAD_TEXT}</p><p>good</p>`);
+    globalThis.matchMedia = () => ({ matches: true }) as MediaQueryList;
+    await filterPage(t, page, new FakePipeline());
+    assert.deepEqual(hiddenIds(page), ["long"]);
     assert.deepEqual(blurredTexts(), []);
 });

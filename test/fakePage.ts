@@ -13,7 +13,9 @@ export function openFakePage(html: string): HTMLElement {
     Object.assign(globalThis, {
         document: window.document,
         getComputedStyle: window.getComputedStyle,
+        matchMedia: () => ({ matches: false }), // jsdom has no media queries
         MutationObserver: window.MutationObserver,
+        Node: window.Node,
         NodeFilter: window.NodeFilter,
         StaticRange: window.StaticRange,
         CSS: { highlights: Object.assign(new Map(), { highlightsFromPoint: () => [] }) },
