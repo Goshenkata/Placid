@@ -2,7 +2,7 @@ import { PageFilter } from "./filtering/pageFilter.ts";
 import { RemotePipeline } from "./pipeline/remotePipeline.ts";
 import { isFilteringOn, loadSettings, onSettingsChanged, type PlacidSettings } from "./shared/protocol.ts";
 
-/** The options page saves on every keystroke, so we wait until the user stops typing. */
+/** Group nearby settings changes into one rescan. */
 const SETTINGS_CHANGE_DELAY_MS = 500;
 
 let pageFilter: PageFilter | null = null;
