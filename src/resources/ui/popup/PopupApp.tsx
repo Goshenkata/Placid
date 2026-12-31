@@ -83,9 +83,11 @@ export function PopupApp() {
 
             <PopupRuleList
                 rules={settings.rules}
-                onAdd={(topic) => updateAndSaveSettings((prev) => ({
+                onSave={({ id, label, topic }) => updateAndSaveSettings((prev) => ({
                     ...prev,
-                    rules: [{ id: crypto.randomUUID(), label: topic, topic, enabled: true }, ...prev.rules],
+                    rules: id
+                        ? prev.rules.map((rule) => rule.id === id ? { ...rule, label, topic } : rule)
+                        : [{ id: crypto.randomUUID(), label, topic, enabled: true }, ...prev.rules],
                 }))}
                 matchesByRule={tabStats?.matchesByRule ?? {}}
                 onToggleRule={handleToggleRule}
