@@ -7,7 +7,6 @@ import {
     MODEL_STATE_INFO,
     formatBackendLabel,
     type IntelligenceMode,
-    type ModelQuantization,
     type PipelineKind,
 } from "../uiState.ts";
 import { PausedSitesTab } from "./PausedSitesTab.tsx";
@@ -20,10 +19,10 @@ const NAV_ITEMS: Array<{ id: TabId; label: string }> = [
     { id: "sites", label: "Paused Sites" },
 ];
 
-const MODE_CONFIG: Record<IntelligenceMode, { pipeline: PipelineKind; dtype: ModelQuantization }> = {
-    "best-speed": { pipeline: "discriminative", dtype: "q4" },
-    "better-intelligence": { pipeline: "discriminative", dtype: "q8" },
-    "best-intelligence": { pipeline: "embedding-llm", dtype: "q8" },
+const MODE_PIPELINES: Record<IntelligenceMode, PipelineKind> = {
+    "best-speed": "discriminative",
+    "better-intelligence": "discriminative",
+    "best-intelligence": "embedding-llm",
 };
 
 export function OptionsApp() {
@@ -37,7 +36,6 @@ export function OptionsApp() {
         loadingModel,
         updateAndSaveSettings,
         triggerModelLoad,
-        changeDtype,
     } = usePlacidState();
 
     const showToast = useCallback((msg: string) => {
@@ -49,16 +47,11 @@ export function OptionsApp() {
     const modelActionLabel = MODEL_STATE_INFO[modelStatus.state].buttonLabel;
 
     const handleUpdateIntelligenceMode = (intelligenceMode: IntelligenceMode) => {
-        const mapped = MODE_CONFIG[intelligenceMode];
         void updateAndSaveSettings((prev) => ({
             ...prev,
             intelligenceMode,
-            pipeline: mapped.pipeline,
-            dtype: mapped.dtype,
+            pipeline: MODE_PIPELINES[intelligenceMode],
         }));
-        if (mapped.dtype !== settings.dtype) {
-            void changeDtype(mapped.dtype);
-        }
     };
 
     return (
@@ -95,8 +88,7 @@ export function OptionsApp() {
                         </div>
                         <div className="font-mono text-xs">d1-omni-600M</div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            <span className="font-mono">{modelStatus.dtype}</span> ·{" "}
-                            <span>{formatBackendLabel(modelStatus.backend)}</span>
+                            {formatBackendLabel(modelStatus.backend)}
                         </div>
                         {modelActionLabel && (
                             <button

@@ -30,13 +30,10 @@ function fakeModel(failures = 0) {
     return model satisfies Model<ScoringSession>;
 }
 
-function handlerFor(q4 = fakeModel(), q8 = fakeModel()) {
+function handlerFor(model = fakeModel()) {
     const reports: ModelStatusSnapshot[] = [];
     const report = (status: ModelStatusSnapshot) => reports.push(status);
-    const handler = new ModelRequestHandler({
-        q4: new ReportedModel(q4, "q4", report),
-        q8: new ReportedModel(q8, "q8", report),
-    });
+    const handler = new ModelRequestHandler(new ReportedModel(model, report));
     return { handler, reports };
 }
 
@@ -50,13 +47,6 @@ test("judges texts with the saved rules, loading the model only once", async () 
         { ok: true, hide: false },
     ]);
     assert.equal(model.loads, 1);
-});
-
-test("uses the model size from the settings", async () => {
-    const [q4, q8] = [fakeModel(), fakeModel()];
-    const { handler } = handlerFor(q4, q8);
-    await handler.answer({ type: "placid:load-model" }, { ...SETTINGS, dtype: "q8" });
-    assert.deepEqual([q4.loads, q8.loads], [0, 1]);
 });
 
 test("asking for the status doesn't load the model", async () => {

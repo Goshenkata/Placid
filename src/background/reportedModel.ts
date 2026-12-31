@@ -1,21 +1,19 @@
 import type { Model, ScoringSession } from "../models/modelTypes.ts";
-import type { ModelQuantization, ModelStatusSnapshot } from "../shared/protocol.ts";
+import type { ModelStatusSnapshot } from "../shared/protocol.ts";
 import { errorMessage } from "../utils/errorMessage.ts";
 import { detectBackend } from "../utils/webgpu.ts";
 
 /** A model that reports its status while it loads, so the UI can show it. */
 export class ReportedModel {
     private readonly model: Model<ScoringSession>;
-    private readonly dtype: ModelQuantization;
     private readonly reportStatus: (status: ModelStatusSnapshot) => void;
 
     private sharedLoad: Promise<ScoringSession> | null = null; // started by the first load(); later calls get the same one
     private progress = 0; // whole percent
     private error: string | undefined;
 
-    constructor(model: Model<ScoringSession>, dtype: ModelQuantization, reportStatus: (status: ModelStatusSnapshot) => void) {
+    constructor(model: Model<ScoringSession>, reportStatus: (status: ModelStatusSnapshot) => void) {
         this.model = model;
-        this.dtype = dtype;
         this.reportStatus = reportStatus;
     }
 
@@ -33,7 +31,7 @@ export class ReportedModel {
 
     async getStatus(): Promise<ModelStatusSnapshot> {
         const [state, backend] = await Promise.all([this.model.checkState(), detectBackend()]);
-        return { state, backend, dtype: this.dtype, progress: this.progress, error: this.error };
+        return { state, backend, progress: this.progress, error: this.error };
     }
 
     private async loadAndReport(): Promise<ScoringSession> {

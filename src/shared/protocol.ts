@@ -1,7 +1,6 @@
 import type { ModelState } from "../models/modelTypes.ts";
 
 export type PipelineKind = "discriminative" | "embedding-llm";
-export type ModelQuantization = "q4" | "q8";
 export type BackendKind = "webgpu" | "wasm" | "unknown";
 export type IntelligenceMode = "best-speed" | "better-intelligence" | "best-intelligence";
 
@@ -20,14 +19,12 @@ export type PlacidSettings = {
     pipeline: PipelineKind;
     intelligenceMode: IntelligenceMode;
     threshold: number;
-    dtype: ModelQuantization;
     rules: FilterRule[];
 };
 
 export type ModelStatusSnapshot = {
     state: ModelState;
     progress: number;
-    dtype: ModelQuantization;
     backend: BackendKind;
     error?: string;
 };
@@ -43,14 +40,13 @@ export type RuntimeRequest =
     | { type: "placid:should-hide"; text: string }
     | { type: "placid:get-status" }
     | { type: "placid:load-model" }
-    | { type: "placid:set-dtype"; dtype: ModelQuantization }
     | { type: "placid:status-update"; status: ModelStatusSnapshot }
     | { type: "placid:report-tab-stats"; stats: TabFilterStats }
     | { type: "placid:get-tab-stats"; tabId: number }
     | { type: "placid:rescan-tab"; tabId?: number };
 
 /** The requests that need the model. */
-const MODEL_REQUEST_TYPES = ["placid:should-hide", "placid:get-status", "placid:load-model", "placid:set-dtype"] as const;
+const MODEL_REQUEST_TYPES = ["placid:should-hide", "placid:get-status", "placid:load-model"] as const;
 export type ModelRequest = Extract<RuntimeRequest, { type: (typeof MODEL_REQUEST_TYPES)[number] }>;
 
 export function isModelRequest(message: unknown): message is ModelRequest {
@@ -73,7 +69,6 @@ export const DEFAULT_SETTINGS: PlacidSettings = {
     pipeline: "discriminative",
     intelligenceMode: "best-speed",
     threshold: 0.75,
-    dtype: "q4",
     rules: [ ],
 };
 

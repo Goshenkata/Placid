@@ -8,9 +8,7 @@ import {
     onModelStatusUpdated,
     onSettingsChanged,
     requestModelLoad,
-    requestSetDtype,
     saveSettings,
-    type ModelQuantization,
     type ModelStatusSnapshot,
     type PlacidSettings,
     type TabFilterStats,
@@ -27,7 +25,6 @@ export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
     const [modelStatus, setModelStatus] = useState<ModelStatusSnapshot>({
         state: "unknown",
         progress: 0,
-        dtype: "q4",
         backend: "unknown",
     });
     const [activeTab, setActiveTab] = useState<ActiveTabInfo>({
@@ -100,16 +97,6 @@ export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
         }
     }, [loadingModel, modelStatus]);
 
-    const changeDtype = useCallback(async (dtype: ModelQuantization) => {
-        setSettings((prev) => {
-            const next = { ...prev, dtype };
-            void saveSettings(next);
-            return next;
-        });
-        const nextStatus = await requestSetDtype(dtype);
-        setModelStatus(nextStatus);
-    }, []);
-
     return {
         settings,
         modelStatus,
@@ -118,6 +105,5 @@ export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
         loadingModel,
         updateAndSaveSettings,
         triggerModelLoad,
-        changeDtype,
     };
 }

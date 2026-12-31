@@ -1,5 +1,5 @@
 import { loadSettings, type ModelRequest } from "../shared/protocol.ts";
-import { createD1Models } from "./d1Models.ts";
+import { createD1Model } from "./d1Model.ts";
 import { ModelRequestHandler } from "./modelRequestHandler.ts";
 import { onModelRequest } from "./modelRequests.ts";
 
@@ -7,7 +7,7 @@ import { onModelRequest } from "./modelRequests.ts";
 const KEEP_AWAKE_INTERVAL_MS = 20_000;
 
 // Firefox's background is a normal page, so it can run the model itself.
-const handler = new ModelRequestHandler(createD1Models());
+const handler = new ModelRequestHandler(createD1Model());
 
 onModelRequest(answerWhileAwake);
 

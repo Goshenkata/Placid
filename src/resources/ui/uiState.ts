@@ -1,9 +1,7 @@
 import type { ModelState } from "../../models/modelTypes.ts";
 import { detectBackend } from "../../utils/webgpu.ts";
 import {
-    loadSettings,
     type BackendKind,
-    type ModelQuantization,
     type ModelRequest,
     type ModelStatusSnapshot,
     type RuntimeRequest,
@@ -21,7 +19,6 @@ export {
     type BackendKind,
     type FilterRule,
     type IntelligenceMode,
-    type ModelQuantization,
     type ModelStatusSnapshot,
     type PipelineKind,
     type PlacidSettings,
@@ -44,12 +41,12 @@ export const MODEL_STATE_INFO: Record<
     },
     "not-downloaded": {
         badge: "Not downloaded",
-        detail: (s) => `Download d1-omni-600M (${s.dtype === "q4" ? "~0.24 GB" : "~0.41 GB"}) once for local filtering.`,
+        detail: () => "Download d1-omni-600M (~0.24 GB) once for local filtering.",
         buttonLabel: "Download & Load",
     },
     downloading: {
         badge: "Downloading",
-        detail: (s) => `Downloading d1-omni-600M (${s.dtype}) weights into browser cache…`,
+        detail: () => "Downloading d1-omni-600M weights into browser cache…",
     },
     downloaded: {
         badge: "Cached",
@@ -62,7 +59,7 @@ export const MODEL_STATE_INFO: Record<
     },
     ready: {
         badge: "Ready",
-        detail: (s) => `d1-omni-600M (${s.dtype}) running locally on ${formatBackendLabel(s.backend)}.`,
+        detail: (s) => `d1-omni-600M running locally on ${formatBackendLabel(s.backend)}.`,
     },
     error: {
         badge: "Error",
@@ -75,14 +72,8 @@ export function fetchModelStatus(): Promise<ModelStatusSnapshot> {
     return askForStatus({ type: "placid:get-status" });
 }
 
-/** Loads the model, then asks for the status again, because the user may have switched models while waiting. */
-export async function requestModelLoad(): Promise<ModelStatusSnapshot> {
-    await askForStatus({ type: "placid:load-model" });
-    return fetchModelStatus();
-}
-
-export function requestSetDtype(dtype: ModelQuantization): Promise<ModelStatusSnapshot> {
-    return askForStatus({ type: "placid:set-dtype", dtype });
+export function requestModelLoad(): Promise<ModelStatusSnapshot> {
+    return askForStatus({ type: "placid:load-model" });
 }
 
 type StatusRequest = Exclude<ModelRequest, { type: "placid:should-hide" }>;
@@ -98,20 +89,13 @@ async function askForStatus(request: StatusRequest): Promise<ModelStatusSnapshot
 }
 
 async function errorStatus(error: string): Promise<ModelStatusSnapshot> {
-    const [backend, { dtype }] = await Promise.all([detectBackend(), loadSettings()]);
-    return { state: "error", progress: 0, dtype, backend, error };
+    return { state: "error", progress: 0, backend: await detectBackend(), error };
 }
 
-/** Both model sizes report their status, but the UI shows only the selected one. */
 export function onModelStatusUpdated(listener: (status: ModelStatusSnapshot) => void): void {
     chrome.runtime.onMessage.addListener((message: RuntimeRequest) => {
-        if (message.type === "placid:status-update") void passOnIfSelected(message.status, listener);
+        if (message.type === "placid:status-update") listener(message.status);
     });
-}
-
-async function passOnIfSelected(status: ModelStatusSnapshot, listener: (status: ModelStatusSnapshot) => void): Promise<void> {
-    const { dtype } = await loadSettings();
-    if (status.dtype === dtype) listener(status);
 }
 
 export async function getActiveTabInfo(): Promise<{ tabId: number | null; domain: string; filterable: boolean }> {
