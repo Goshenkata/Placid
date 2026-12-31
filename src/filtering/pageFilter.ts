@@ -2,7 +2,7 @@ import { HtmlFragmenter, type Fragment } from "../fragmentation/htmlFragmenter.t
 import type { Pipeline } from "../pipeline/pipeline.ts";
 import { findElementsToHide } from "./elementsToHide.ts";
 
-/** Marks hidden elements; src/content.css does the actual hiding. */
+/** Marks hidden elements; src/content.css blurs them. */
 export const HIDDEN_ATTRIBUTE = "data-placid-hidden";
 
 /** Pages often change many times in a row, so we wait this long and handle the changes together. */
@@ -27,12 +27,14 @@ export class PageFilter {
 
     start(): void {
         this.pageObserver.observe(this.root, { childList: true, characterData: true, subtree: true });
+        this.root.addEventListener("click", this.revealClickedElement, { capture: true }); // capture: before the page's own handlers
         this.readPage();
     }
 
     /** Stops filtering and shows everything again. */
     stop(): void {
         this.pageObserver.disconnect();
+        this.root.removeEventListener("click", this.revealClickedElement, { capture: true });
         clearTimeout(this.pageReadTimer);
         this.pageReadTimer = undefined;
         this.fragments = [];
@@ -78,6 +80,20 @@ export class PageFilter {
             return false;
         }
     }
+
+    /** The first click on a hidden element only reveals it, so it can't open a link by accident. */
+    private readonly revealClickedElement = (event: Event): void => {
+        const hiddenElement = (event.target as Element).closest(`[${HIDDEN_ATTRIBUTE}]`);
+        if (!hiddenElement) return;
+        event.preventDefault();
+        event.stopPropagation();
+
+        // The user overrules the model, so these texts now count as good.
+        for (const fragment of this.fragments) {
+            if (hiddenElement.contains(fragment.element)) this.verdicts.set(fragment.text, false);
+        }
+        this.updateHiddenElements();
+    };
 
     private updateHiddenElements(): void {
         const isBad = (fragment: Fragment) => this.verdicts.get(fragment.text) === true;

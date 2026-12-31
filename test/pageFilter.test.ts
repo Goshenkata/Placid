@@ -109,3 +109,32 @@ test("stop() shows everything again", async (t) => {
     filter.stop();
     assert.deepEqual(hiddenIds(page), []);
 });
+
+test("a click reveals the whole hidden element, without opening the link inside", async (t) => {
+    const page = openFakePage(`
+        <p>good</p>
+        <div id="card"><h3>bad title</h3><a id="link" href="#opened">bad link</a></div>
+        <p id="other">bad</p>`);
+    await filterPage(t, page, new FakePipeline());
+    assert.deepEqual(hiddenIds(page), ["card", "other"]);
+
+    const link = page.querySelector<HTMLElement>("#link")!;
+    link.click();
+    await wait(0); // jsdom follows links a moment after the click
+    assert.deepEqual(hiddenIds(page), ["other"]);
+    assert.equal(page.ownerDocument.location.hash, "");
+
+    link.click(); // now it is a normal link again
+    await wait(0);
+    assert.equal(page.ownerDocument.location.hash, "#opened");
+});
+
+test("revealed content stays visible after the page changes", async (t) => {
+    const page = openFakePage("<p>good</p><p id='b'>bad</p>");
+    await filterPage(t, page, new FakePipeline());
+    page.querySelector<HTMLElement>("#b")!.click();
+
+    page.insertAdjacentHTML("beforeend", "<p id='c'>bad and new</p>");
+    await wait(LONGER_THAN_PAGE_CHANGE_DELAY_MS);
+    assert.deepEqual(hiddenIds(page), ["c"]);
+});
