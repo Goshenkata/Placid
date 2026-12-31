@@ -41,3 +41,11 @@ test("after a load, shows the size that is selected by then", async (t) => {
     openUi(t);
     assert.equal((await requestModelLoad()).dtype, "q8");
 });
+
+test("shows an error when the background doesn't answer", async (t) => {
+    openUi(t);
+    chrome.runtime.sendMessage = () => Promise.reject(new Error("no receiver"));
+    const status = await requestModelLoad();
+    assert.equal(status.state, "error");
+    assert.equal(status.dtype, "q8");
+});

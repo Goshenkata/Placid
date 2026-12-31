@@ -2,11 +2,10 @@ import type { ModelState } from "../../models/modelTypes.ts";
 import { detectBackend } from "../../utils/webgpu.ts";
 import {
     loadSettings,
-    saveSettings,
     type BackendKind,
     type ModelQuantization,
+    type ModelRequest,
     type ModelStatusSnapshot,
-    type PlacidSettings,
     type RuntimeRequest,
     type StatusResponse,
     type TabFilterStats,
@@ -72,70 +71,39 @@ export const MODEL_STATE_INFO: Record<
     },
 };
 
-function hasExtensionRuntime(): boolean {
-    return typeof chrome !== "undefined" && typeof chrome.runtime?.sendMessage === "function";
-}
-
-async function fallbackModelStatus(error?: string): Promise<ModelStatusSnapshot> {
-    const [backend, settings] = await Promise.all([detectBackend(), loadSettings()]);
-    return {
-        state: error ? "error" : "not-downloaded",
-        progress: 0,
-        dtype: settings.dtype,
-        backend,
-        error,
-    };
-}
-
-export async function fetchModelStatus(): Promise<ModelStatusSnapshot> {
-    if (hasExtensionRuntime()) {
-        try {
-            const res = (await chrome.runtime.sendMessage({
-                type: "placid:get-status",
-            } satisfies RuntimeRequest)) as StatusResponse | undefined;
-            if (res?.ok) return res.status;
-            if (res && !res.ok) return fallbackModelStatus(res.error);
-        } catch {
-            // The background did not answer: use the fallback below.
-        }
-    }
-    return fallbackModelStatus();
+export function fetchModelStatus(): Promise<ModelStatusSnapshot> {
+    return askForStatus({ type: "placid:get-status" });
 }
 
 /** Loads the model, then asks for the status again, because the user may have switched models while waiting. */
 export async function requestModelLoad(): Promise<ModelStatusSnapshot> {
-    if (hasExtensionRuntime()) {
-        try {
-            const res = (await chrome.runtime.sendMessage({
-                type: "placid:load-model",
-            } satisfies RuntimeRequest)) as StatusResponse | undefined;
-            if (res) return fetchModelStatus(); // also covers a failed load, which is part of the status
-        } catch {
-            // The background did not answer: use the fallback below.
-        }
-    }
-    return fallbackModelStatus("The extension's background did not answer.");
+    await askForStatus({ type: "placid:load-model" });
+    return fetchModelStatus();
 }
 
-export async function requestSetDtype(dtype: ModelQuantization): Promise<ModelStatusSnapshot> {
-    if (hasExtensionRuntime()) {
-        try {
-            const res = (await chrome.runtime.sendMessage({
-                type: "placid:set-dtype",
-                dtype,
-            } satisfies RuntimeRequest)) as StatusResponse | undefined;
-            if (res?.ok) return res.status;
-        } catch {
-            // The background did not answer: use the fallback below.
-        }
+export function requestSetDtype(dtype: ModelQuantization): Promise<ModelStatusSnapshot> {
+    return askForStatus({ type: "placid:set-dtype", dtype });
+}
+
+type StatusRequest = Exclude<ModelRequest, { type: "placid:should-hide" }>;
+
+/** Sends a request that the background answers with the model's status. If that fails, the status is the error. */
+async function askForStatus(request: StatusRequest): Promise<ModelStatusSnapshot> {
+    try {
+        const response = (await chrome.runtime.sendMessage(request)) as StatusResponse;
+        return response.ok ? response.status : errorStatus(response.error);
+    } catch {
+        return errorStatus("The extension's background did not answer.");
     }
-    const status = await fallbackModelStatus();
-    return { ...status, dtype };
+}
+
+async function errorStatus(error: string): Promise<ModelStatusSnapshot> {
+    const [backend, { dtype }] = await Promise.all([detectBackend(), loadSettings()]);
+    return { state: "error", progress: 0, dtype, backend, error };
 }
 
 /** Both model sizes report their status, but the UI shows only the selected one. */
 export function onModelStatusUpdated(listener: (status: ModelStatusSnapshot) => void): void {
-    if (!hasExtensionRuntime() || !chrome.runtime.onMessage) return;
     chrome.runtime.onMessage.addListener((message: RuntimeRequest) => {
         if (message.type === "placid:status-update") void passOnIfSelected(message.status, listener);
     });
@@ -147,28 +115,16 @@ async function passOnIfSelected(status: ModelStatusSnapshot, listener: (status: 
 }
 
 export async function getActiveTabInfo(): Promise<{ tabId: number | null; domain: string; filterable: boolean }> {
-    try {
-        if (typeof chrome !== "undefined" && typeof chrome.tabs?.query === "function") {
-            const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-            if (tab?.url) {
-                const parsed = new URL(tab.url);
-                const filterable = parsed.protocol === "http:" || parsed.protocol === "https:";
-                return {
-                    tabId: tab.id ?? null,
-                    domain: parsed.hostname || parsed.protocol.replace(":", ""),
-                    filterable,
-                };
-            }
-            return { tabId: tab?.id ?? null, domain: "Browser page", filterable: false };
-        }
-    } catch {
-        // Running outside extension context.
-    }
-    return { tabId: null, domain: "Standalone preview", filterable: false };
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tabId = tab?.id ?? null;
+    if (!tab?.url) return { tabId, domain: "Browser page", filterable: false };
+
+    const { protocol, hostname } = new URL(tab.url);
+    return { tabId, domain: hostname || protocol.replace(":", ""), filterable: protocol === "http:" || protocol === "https:" };
 }
 
 export async function fetchTabStats(tabId: number | null): Promise<TabFilterStats | null> {
-    if (tabId == null || !hasExtensionRuntime()) return null;
+    if (tabId == null) return null;
     try {
         const res = (await chrome.runtime.sendMessage({
             type: "placid:get-tab-stats",
@@ -181,18 +137,13 @@ export async function fetchTabStats(tabId: number | null): Promise<TabFilterStat
 }
 
 export async function requestTabRescan(tabId: number | null): Promise<void> {
-    if (!hasExtensionRuntime()) return;
     await chrome.runtime
         .sendMessage({ type: "placid:rescan-tab", tabId: tabId ?? undefined } satisfies RuntimeRequest)
         .catch(() => {});
 }
 
 export function openOptionsView(): void {
-    if (typeof chrome !== "undefined" && typeof chrome.runtime?.openOptionsPage === "function") {
-        chrome.runtime.openOptionsPage();
-        return;
-    }
-    window.open("../options/options.html", "_blank", "noopener");
+    void chrome.runtime.openOptionsPage();
 }
 
 /** Rough client-side estimate of token count so users stay within D1OmniSession's 95-token limit. */
@@ -201,11 +152,4 @@ export function estimateQuestionTokens(question: string): number {
     if (!trimmed) return 0;
     const words = trimmed.split(/\s+/).length;
     return Math.ceil(words * 1.3);
-}
-
-export async function updateSettings(mutator: (current: PlacidSettings) => void): Promise<PlacidSettings> {
-    const current = await loadSettings();
-    mutator(current);
-    await saveSettings(current);
-    return current;
 }

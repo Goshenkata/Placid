@@ -106,51 +106,17 @@ function mergeSettings(saved: Partial<PlacidSettings> | undefined): PlacidSettin
 }
 
 export async function loadSettings(): Promise<PlacidSettings> {
-    try {
-        if (typeof chrome !== "undefined" && chrome.storage?.local) {
-            const result = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
-            return mergeSettings(result[SETTINGS_STORAGE_KEY] as Partial<PlacidSettings> | undefined);
-        }
-        if (typeof window !== "undefined" && window.localStorage) {
-            const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-            if (raw) return mergeSettings(JSON.parse(raw) as Partial<PlacidSettings>);
-        }
-    } catch {
-        // Fall back to defaults.
-    }
-    return structuredClone(DEFAULT_SETTINGS);
+    const stored = await chrome.storage.local.get(SETTINGS_STORAGE_KEY);
+    return mergeSettings(stored[SETTINGS_STORAGE_KEY] as Partial<PlacidSettings> | undefined);
 }
 
 export async function saveSettings(settings: PlacidSettings): Promise<void> {
-    try {
-        if (typeof chrome !== "undefined" && chrome.storage?.local) {
-            await chrome.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings });
-            return;
-        }
-        if (typeof window !== "undefined" && window.localStorage) {
-            window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-        }
-    } catch {
-        // Ignore storage errors outside extension context.
-    }
+    await chrome.storage.local.set({ [SETTINGS_STORAGE_KEY]: settings });
 }
 
 export function onSettingsChanged(listener: (settings: PlacidSettings) => void): void {
-    if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
-        chrome.storage.onChanged.addListener((changes, areaName) => {
-            if (areaName === "local" && changes[SETTINGS_STORAGE_KEY]?.newValue) {
-                listener(mergeSettings(changes[SETTINGS_STORAGE_KEY].newValue as Partial<PlacidSettings>));
-            }
-        });
-    } else if (typeof window !== "undefined") {
-        window.addEventListener("storage", (event) => {
-            if (event.key === SETTINGS_STORAGE_KEY && event.newValue) {
-                try {
-                    listener(mergeSettings(JSON.parse(event.newValue) as Partial<PlacidSettings>));
-                } catch {
-                    // Ignore malformed storage data.
-                }
-            }
-        });
-    }
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+        const saved = changes[SETTINGS_STORAGE_KEY]?.newValue as Partial<PlacidSettings> | undefined;
+        if (areaName === "local" && saved) listener(mergeSettings(saved));
+    });
 }
