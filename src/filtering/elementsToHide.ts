@@ -33,7 +33,7 @@ function canBeBlurred(element: Element): boolean {
 }
 
 /** The element, its parent, and so on up to the root. */
-export function withAncestors(element: Element, root: Element): Element[] {
+function withAncestors(element: Element, root: Element): Element[] {
     const elements = [element];
     let current = element;
     while (current !== root && current.parentElement) {
@@ -41,4 +41,11 @@ export function withAncestors(element: Element, root: Element): Element[] {
         elements.push(current);
     }
     return elements;
+}
+
+/** Is the element one of these, or inside one of them? */
+export function isInsideAny(element: Element, elements: { has(element: Element): boolean }): boolean {
+    let current: Element | null = element;
+    while (current && !elements.has(current)) current = current.parentElement;
+    return current !== null;
 }
