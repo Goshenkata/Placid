@@ -1,7 +1,6 @@
 import type { Model, ScoringSession } from "../models/modelTypes.ts";
-import type { ModelStatusSnapshot } from "../shared/protocol.ts";
+import type { BackendKind, ModelStatusSnapshot } from "../shared/protocol.ts";
 import { errorMessage } from "../utils/errorMessage.ts";
-import { detectBackend } from "../utils/webgpu.ts";
 
 /** A model that reports its status while it loads, so the UI can show it. */
 export class ReportedModel {
@@ -30,7 +29,9 @@ export class ReportedModel {
     }
 
     async getStatus(): Promise<ModelStatusSnapshot> {
-        const [state, backend] = await Promise.all([this.model.checkState(), detectBackend()]);
+        const state = await this.model.checkState();
+        let backend: BackendKind = "unknown";
+        if (state === "ready") backend = (await this.model.runsOnGpu()) ? "webgpu" : "wasm";
         return { state, backend, progress: this.progress, error: this.error };
     }
 

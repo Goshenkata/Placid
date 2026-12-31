@@ -12,6 +12,7 @@ export type ProgressCallback = (percent: number) => void;
 /** A model's files and lifecycle: is it downloaded, and loading it. No inference. */
 export type Model<Session> = {
     readonly state: ModelState;
+    runsOnGpu(): Promise<boolean>;                           // same choice used to load the model
     checkState(): Promise<ModelState>;                       // startup: replaces "unknown"
     load(onProgress?: ProgressCallback): Promise<Session>;   // downloads first if needed; concurrent calls share one load
 };

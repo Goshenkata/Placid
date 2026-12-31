@@ -1,5 +1,5 @@
-import { GpuStatus } from "./GpuStatus.tsx";
 import { MODEL_STATE_INFO, type ModelStatusSnapshot } from "../uiState.ts";
+import { GpuStatus } from "./GpuStatus.tsx";
 import { StatusPill } from "./StatusPill.tsx";
 
 type ModelStatusCardProps = {

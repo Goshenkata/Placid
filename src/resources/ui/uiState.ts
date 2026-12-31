@@ -1,5 +1,4 @@
 import type { ModelState } from "../../models/modelTypes.ts";
-import { detectBackend } from "../../utils/webgpu.ts";
 import {
     type ModelRequest,
     type ModelStatusSnapshot,
@@ -82,8 +81,8 @@ async function askForStatus(request: StatusRequest): Promise<ModelStatusSnapshot
     }
 }
 
-async function errorStatus(error: string): Promise<ModelStatusSnapshot> {
-    return { state: "error", progress: 0, backend: await detectBackend(), error };
+function errorStatus(error: string): ModelStatusSnapshot {
+    return { state: "error", progress: 0, backend: "unknown", error };
 }
 
 export function onModelStatusUpdated(listener: (status: ModelStatusSnapshot) => void): void {
