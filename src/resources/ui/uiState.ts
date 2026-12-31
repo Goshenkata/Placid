@@ -1,5 +1,5 @@
 import type { ModelState } from "../../models/modelTypes.ts";
-import { hasGpuAdapter } from "../../utils/webgpu.ts";
+import { detectBackend } from "../../utils/webgpu.ts";
 import {
     loadSettings,
     saveSettings,
@@ -78,12 +78,7 @@ function hasExtensionRuntime(): boolean {
 }
 
 async function fallbackModelStatus(error?: string): Promise<ModelStatusSnapshot> {
-    const [backend, settings] = await Promise.all([
-        hasGpuAdapter()
-            .then((hasGpu): BackendKind => (hasGpu ? "webgpu" : "wasm"))
-            .catch((): BackendKind => "wasm"),
-        loadSettings(),
-    ]);
+    const [backend, settings] = await Promise.all([detectBackend(), loadSettings()]);
     return {
         state: error ? "error" : "not-downloaded",
         progress: 0,

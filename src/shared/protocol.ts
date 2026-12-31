@@ -56,6 +56,7 @@ export type ScoreBatchMatch = {
 };
 
 export type RuntimeRequest =
+    | { type: "placid:should-hide"; text: string }
     | { type: "placid:get-status" }
     | { type: "placid:load-model" }
     | { type: "placid:set-dtype"; dtype: ModelQuantization }
@@ -71,9 +72,22 @@ export type RuntimeRequest =
     | { type: "placid:get-tab-stats"; tabId: number }
     | { type: "placid:rescan-tab"; tabId?: number };
 
+/** The requests that need the model. */
+const MODEL_REQUEST_TYPES = ["placid:should-hide", "placid:get-status", "placid:load-model", "placid:set-dtype"] as const;
+export type ModelRequest = Extract<RuntimeRequest, { type: (typeof MODEL_REQUEST_TYPES)[number] }>;
+
+export function isModelRequest(message: unknown): message is ModelRequest {
+    return MODEL_REQUEST_TYPES.includes((message as ModelRequest).type);
+}
+
+/** Chrome only: a model request on its way from the background script to the offscreen page. */
+export type ForwardedRequest = { type: "placid:forwarded"; request: ModelRequest; settings: PlacidSettings };
+
+export type ErrorResponse = { ok: false; error: string };
+export type ShouldHideResponse = { ok: true; hide: boolean } | ErrorResponse;
 export type ScoreResponse = { ok: true; probability: number } | { ok: false; error: string };
 export type ScoreBatchResponse = { ok: true; matches: ScoreBatchMatch[] } | { ok: false; error: string };
-export type StatusResponse = { ok: true; status: ModelStatusSnapshot } | { ok: false; error: string };
+export type StatusResponse = { ok: true; status: ModelStatusSnapshot } | ErrorResponse;
 
 export const SETTINGS_STORAGE_KEY = "placid_settings_v1";
 export const QUESTION_MAX_TOKENS = 95;
@@ -87,6 +101,12 @@ export const DEFAULT_SETTINGS: PlacidSettings = {
     dtype: "q4",
     rules: [ ],
 };
+
+/** Should pages on this site be filtered? Without an active rule there is nothing to look for. */
+export function isFilteringOn(settings: PlacidSettings, domain: string): boolean {
+    const hasActiveRule = settings.rules.some((rule) => rule.enabled);
+    return settings.enabled && hasActiveRule && !settings.pausedDomains.includes(domain);
+}
 
 function snapThreshold(value: unknown): number {
     if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_SETTINGS.threshold;
