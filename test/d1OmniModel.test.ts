@@ -13,10 +13,19 @@ type TestableD1OmniModel = Pick<D1OmniModel, keyof D1OmniModel> & {
     needsDownload: boolean;
     reportProgress: (file: string, info: object) => void;
     loadedModels: Array<{ dispose: () => Promise<unknown> }>;
+    chooseSource: () => Promise<{ repo: string; files: Array<{ name: string; dtype: string }> }>;
 };
 
-function createTestModel(): TestableD1OmniModel {
-    return new D1OmniModel() as unknown as TestableD1OmniModel;
+function createTestModel(dtype?: "q4" | "q8"): TestableD1OmniModel {
+    return new D1OmniModel(dtype) as unknown as TestableD1OmniModel;
+}
+
+function createTestModelOnGpu(gpuFeatures: string[], dtype?: "q4" | "q8"): TestableD1OmniModel {
+    const requestAdapter = async () => ({ features: new Set(gpuFeatures) });
+    Object.defineProperty(globalThis, "navigator", { value: { gpu: { requestAdapter } }, configurable: true });
+    const model = createTestModel(dtype);
+    model.runsOnGpu = async () => true;
+    return model;
 }
 
 test("checkState replaces unknown with what's in the cache", async () => {
@@ -115,4 +124,26 @@ test("a failed load frees the files it already loaded", async () => {
     await assert.rejects(model.load(), /second file failed/);
     assert.equal(disposed, 1);
     assert.deepEqual(model.loadedModels, []);
+});
+
+test("a GPU with 16-bit floats gets our faster file", async () => {
+    const { repo, files } = await createTestModelOnGpu(["shader-f16"]).chooseSource();
+    assert.equal(repo, "Goshenkata/d1-omni-600M-ONNX-fast");
+    assert.deepEqual(files, [{ name: "model", dtype: "q4f16" }]);
+});
+
+test("a GPU without 16-bit floats, and q8, get the original file", async () => {
+    const olderGpu = await createTestModelOnGpu([]).chooseSource();
+    assert.deepEqual(olderGpu, { repo: "onnx-community/d1-omni-600M-ONNX", files: [{ name: "model", dtype: "q4" }] });
+
+    const q8 = await createTestModelOnGpu(["shader-f16"], "q8").chooseSource();
+    assert.deepEqual(q8, { repo: "onnx-community/d1-omni-600M-ONNX", files: [{ name: "model", dtype: "q8" }] });
+});
+
+test("the CPU gets the original split files", async () => {
+    const model = createTestModel();
+    model.runsOnGpu = async () => false;
+    const { repo, files } = await model.chooseSource();
+    assert.equal(repo, "onnx-community/d1-omni-600M-ONNX");
+    assert.deepEqual(files.map(({ name }) => name), ["embed_tokens", "decision"]);
 });
