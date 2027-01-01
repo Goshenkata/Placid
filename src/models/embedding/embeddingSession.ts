@@ -32,8 +32,12 @@ export class EmbeddingSession implements ScoringSession {
         this.maxTokens = maxTokens;
     }
 
-    /** Cosine similarity of the text and the rule, -1 to 1; throws if either is too long. */
-    async score(text: string, rule: string): Promise<number> {
+    /** Cosine similarity of the text and each rule, -1 to 1; throws if any of them is too long. */
+    score(text: string, rules: string[]): Promise<number[]> {
+        return Promise.all(rules.map((rule) => this.similarity(text, rule)));
+    }
+
+    private async similarity(text: string, rule: string): Promise<number> {
         const ruleVector = await this.cachedVector("Rule", rule);
         const textVector = await this.cachedVector("Text", text);
         // Both vectors have length 1, so their dot product is the cosine similarity.

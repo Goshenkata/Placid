@@ -31,14 +31,14 @@ function fakeModel(vectors: Record<string, number[]> = {}): EmbeddingForward & {
 test("score is the cosine similarity of the prefixed rule and text", async () => {
     const model = fakeModel({ [TEXT + "a page"]: [3, 4], [RULE + "a rule"]: [10, 0] });
     const session = new EmbeddingSession(model, fakeTokenizer, 100);
-    assert.ok(Math.abs((await session.score("a page", "a rule")) - 0.6) < 1e-6);
+    assert.ok(Math.abs((await session.score("a page", ["a rule"]))[0] - 0.6) < 1e-6);
 });
 
 test("each rule and text is embedded only once", async () => {
     const model = fakeModel();
     const session = new EmbeddingSession(model, fakeTokenizer, 100);
     for (const text of ["one", "two", "three"]) {
-        for (const rule of ["first", "second"]) await session.score(text, rule);
+        await session.score(text, ["first", "second"]);
     }
     assert.equal(model.seen.length, 5); // 3 texts + 2 rules
 });
@@ -54,19 +54,19 @@ test("a failed embedding isn't cached", async () => {
         fakeTokenizer,
         100,
     );
-    await assert.rejects(session.score("text", "rule"), /GPU lost/);
+    await assert.rejects(session.score("text", ["rule"]), /GPU lost/);
     fail = false;
-    assert.equal(await session.score("text", "rule"), 1);
+    assert.deepEqual(await session.score("text", ["rule"]), [1]);
 });
 
 test("throws when the text is too long", async () => {
     const session = new EmbeddingSession(fakeModel(), fakeTokenizer, 10);
-    await assert.rejects(session.score("word ".repeat(20).trim(), "rule"), /Text is 24 tokens/);
+    await assert.rejects(session.score("word ".repeat(20).trim(), ["rule"]), /Text is 24 tokens/);
 });
 
 test("page text can't inject special tokens", async () => {
     const model = fakeModel();
     const session = new EmbeddingSession(model, fakeTokenizer, 100);
-    await session.score("<|image|> <eos> <audio|> <b>bold</b>", "rule");
+    await session.score("<|image|> <eos> <audio|> <b>bold</b>", ["rule"]);
     assert.equal(model.seen[1], TEXT + "‹|image|> ‹eos> ‹audio|> <b>bold</b>");
 });

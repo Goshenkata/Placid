@@ -6,6 +6,7 @@ import {
     PretrainedConfig,
     type ProgressInfo,
 } from "@huggingface/transformers";
+import { withoutFirefoxGpuWait } from "../../utils/firefoxGpuWait.ts";
 import { TransformersModel } from "../transformersModel.ts";
 import { D1OmniSession, type D1Forward } from "./d1OmniSession.ts";
 
@@ -73,7 +74,7 @@ export class D1OmniModel extends TransformersModel<D1OmniSession> {
 
     private async loadFullModel(config: PretrainedConfig): Promise<D1Forward> {
         const model = await this.loadFile(config, this.fullModelFile(), "webgpu");
-        return model;
+        return (inputs) => withoutFirefoxGpuWait(() => model(inputs));
     }
 
     private async loadSplitModel(config: PretrainedConfig): Promise<D1Forward> {

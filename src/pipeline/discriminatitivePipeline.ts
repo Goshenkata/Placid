@@ -3,7 +3,7 @@ import { type FilterRule, isActiveRule } from "../shared/protocol.ts";
 import { topicQuestion } from "../shared/topicPrompt.ts";
 import type { Pipeline } from "./pipeline.ts";
 
-/** Asks one scoring model (d1-omni) about each rule. */
+/** Asks one scoring model (d1-omni) about all rules. */
 export class DiscriminativePipeline implements Pipeline {
     private readonly model: ScoringSession;
     private readonly rules: FilterRule[];
@@ -15,21 +15,10 @@ export class DiscriminativePipeline implements Pipeline {
         this.threshold = threshold;
     }
 
-    /** True as soon as one rule matches. */
+    /** True when at least one rule matches. All rules go in one model call, which is faster than a call per rule. */
     async shouldHide(text: string): Promise<boolean> {
-        for (const rule of this.rules) {
-            if (await this.matches(text, rule)) return true;
-        }
-        return false;
-    }
-
-    /** A rule the model can't handle (for example, too long) doesn't match, so the other rules still count. */
-    private async matches(text: string, rule: FilterRule): Promise<boolean> {
-        try {
-            return (await this.model.score(text, topicQuestion(rule.topic))) >= this.threshold;
-        } catch (error) {
-            console.warn(`Placid skipped the rule "${rule.label}"`, error);
-            return false;
-        }
+        if (this.rules.length === 0) return false;
+        const scores = await this.model.score(text, this.rules.map((rule) => topicQuestion(rule.topic)));
+        return scores.some((score) => score >= this.threshold);
     }
 }

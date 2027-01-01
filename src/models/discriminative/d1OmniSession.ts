@@ -4,6 +4,12 @@ import type { ScoringSession } from "../modelTypes";
 /** Runs d1 once: its named input tensors in, one score per option (`logits`) out. */
 export type D1Forward = (inputs: Record<string, Tensor>) => Promise<{ logits: Tensor }>;
 
+/** One yes/no question about a text, as token ids. `markers` are the <mask> positions. */
+type D1Request = { ids: number[]; markers: number[] };
+
+/** d1's question types: choice = 0, score = 1, yes/no ("noul") = 2. */
+const YES_NO_QUESTION_TYPE = 2;
+
 /** A loaded d1-omni-600M that scores texts against rules. Get one from D1OmniModel.load(). */
 export class D1OmniSession implements ScoringSession {
     /** Section markers d1 was trained on: <bos> <state> text <q> question <opt> <mask> option </opt> … <decide> */
@@ -15,9 +21,6 @@ export class D1OmniSession implements ScoringSession {
         decide: "<|reserved_11|>", // ends the request: "now decide"
         marker: "<|mask|>", // one per option: where the decision head reads that option's score
     };
-
-    /** d1's question types: choice = 0, score = 1, yes/no ("noul") = 2. */
-    private static readonly YES_NO_QUESTION_TYPE = 2;
 
     /** A yes/no question is read as two options, "false" first (prompt.py's default wording). */
     private static readonly OPTIONS = ["false: no, the statement does not hold", "true: yes, the statement holds"];
@@ -57,10 +60,18 @@ export class D1OmniSession implements ScoringSession {
         }
     }
 
-    /** d1's P(yes), 0 to 1, for `rule` asked as a yes/no question; throws if either input is too long. */
-    async score(text: string, rule: string): Promise<number> {
-        const questionTokens = this.tokenize(rule); // d1 calls the rule a "question"
+    /** d1's P(yes), 0 to 1, for each rule asked as a yes/no question, all in one run. Throws if the text or a rule is too long. */
+    async score(text: string, rules: string[]): Promise<number[]> {
+        const requests = rules.map((rule) => this.encode(text, rule));
+        const { logits } = await this.forward(toTensors(requests));
+        const answers = logits.tolist() as [noScore: number, yesScore: number][]; // one per rule
+        return answers.map(([noScore, yesScore]) => this.probabilityOfYes(noScore, yesScore));
+    }
+
+    /** Builds d1's input for one yes/no question (port of prompt.py `encode()`). */
+    private encode(text: string, rule: string): D1Request {
         const textTokens = this.tokenize(text);
+        const questionTokens = this.tokenize(rule); // d1 calls the rule a "question"
         const maxTextTokens = this.maxLength - this.fixedTokenCount - questionTokens.length;
         if (questionTokens.length > D1OmniSession.QUESTION_MAX_TOKENS) {
             throw new Error(`Rule is ${questionTokens.length} tokens; d1 accepts at most ${D1OmniSession.QUESTION_MAX_TOKENS}.`);
@@ -69,26 +80,6 @@ export class D1OmniSession implements ScoringSession {
             throw new Error(`Text is ${textTokens.length} tokens; d1 accepts at most ${maxTextTokens} with this rule.`);
         }
 
-        const { ids, markers } = this.encode(textTokens, questionTokens);
-
-        const { logits } = await this.forward({
-            input_ids: int64Tensor(ids),
-            attention_mask: int64Tensor(ids.map(() => 1)), // 1 = look at this token (all of them)
-            prefix_len: int64Tensor([0], [1]), // number of image/audio tokens before the text: none
-            marker_pos: int64Tensor(markers),
-            marker_mask: int64Tensor(markers.map(() => 1)),
-            qtype: int64Tensor([D1OmniSession.YES_NO_QUESTION_TYPE], [1]),
-        });
-
-        // One score per option, in option order: [false, true].
-        const [noScore, yesScore] = logits.data as Float32Array;
-
-        // Softmax over two options = sigmoid of the score difference.
-        return 1 / (1 + Math.exp((noScore - yesScore) / this.temperature));
-    }
-
-    /** Builds d1's input for one yes/no question (port of prompt.py `encode()`). `markers` are the <mask> positions. */
-    private encode(textTokens: number[], questionTokens: number[]): { ids: number[]; markers: number[] } {
         const { state, question, option, optionEnd, decide, marker } = this.tokenIds;
 
         // <bos> <state> text
@@ -112,8 +103,29 @@ export class D1OmniSession implements ScoringSession {
         const escaped = text.replace(/<\|([A-Za-z0-9_]+)\|>/g, "<¦$1¦>");
         return Array.from(this.tokenizer(escaped, { add_special_tokens: false }).input_ids.data as BigInt64Array, Number);
     }
+
+    /** Turns d1's two scores into a probability: 0.5 when they are equal, close to 1 when yes is far ahead. */
+    private probabilityOfYes(noScore: number, yesScore: number): number {
+        return 1 / (1 + Math.exp((noScore - yesScore) / this.temperature));
+    }
 }
 
-function int64Tensor(values: number[], dims = [1, values.length]): Tensor {
-    return new Tensor("int64", BigInt64Array.from(values, BigInt), dims);
+/** One row per request. Shorter rows are padded with zeros, which the attention mask hides from d1. */
+function toTensors(requests: D1Request[]): Record<string, Tensor> {
+    const rowLength = Math.max(...requests.map(({ ids }) => ids.length));
+    const padded = (row: number[]) => [...row, ...Array<number>(rowLength - row.length).fill(0)];
+    return {
+        input_ids: int64Tensor(requests.map(({ ids }) => padded(ids))),
+        attention_mask: int64Tensor(requests.map(({ ids }) => padded(ids.map(() => 1)))), // 1 = look at this token
+        prefix_len: int64Tensor(requests.map(() => 0)), // number of image/audio tokens before the text: none
+        marker_pos: int64Tensor(requests.map(({ markers }) => markers)),
+        marker_mask: int64Tensor(requests.map(({ markers }) => markers.map(() => 1))),
+        qtype: int64Tensor(requests.map(() => YES_NO_QUESTION_TYPE)),
+    };
+}
+
+/** A list becomes a 1D tensor, a list of equally long rows a 2D one. */
+function int64Tensor(values: number[] | number[][]): Tensor {
+    const dims = Array.isArray(values[0]) ? [values.length, values[0].length] : [values.length];
+    return new Tensor("int64", BigInt64Array.from(values.flat(), BigInt), dims);
 }

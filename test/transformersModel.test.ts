@@ -4,7 +4,7 @@ import { ReportedModel } from "../src/background/reportedModel.ts";
 import type { ScoringSession } from "../src/models/modelTypes.ts";
 import { TransformersModel } from "../src/models/transformersModel.ts";
 
-const session: ScoringSession = { score: async () => 0 };
+const session: ScoringSession = { score: async () => [0] };
 class FakeModel extends TransformersModel<ScoringSession> {
     protected async modelFilesInBrowserCache(): Promise<boolean> {
         return true;
