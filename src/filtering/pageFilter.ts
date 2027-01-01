@@ -1,6 +1,7 @@
 import { HtmlFragmenter, type Fragment } from "../fragmentation/htmlFragmenter.ts";
 import type { Pipeline } from "../pipeline/pipeline.ts";
 import { isInsideAny } from "./elementsToHide.ts";
+import { isIgnoredText } from "./ignoredText.ts";
 import { HIDDEN_ATTRIBUTE, isBlurredTextClicked, isBlurredWith, PageBlur } from "./pageBlur.ts";
 
 /** Pages often change many times in a row, so we wait this long and handle the changes together. */
@@ -57,6 +58,7 @@ export class PageFilter {
         const textsBefore = new Set(this.fragments.map((fragment) => fragment.text));
         this.fragments = this.fragmenter.fragment(this.root);
         this.keepRevealedBlocksVisible(textsBefore);
+        this.keepIgnoredTextsVisible();
         this.updateHidden(); // texts we already know are hidden right away
         void this.judgeNewTexts();
     }
@@ -66,6 +68,12 @@ export class PageFilter {
         for (const { element, text } of this.fragments) {
             const isNewText = !textsBefore.has(text) && !this.verdicts.has(text);
             if (isNewText && this.partlyRevealedBlocks.has(element)) this.verdicts.set(text, false);
+        }
+    }
+
+    private keepIgnoredTextsVisible(): void {
+        for (const { text } of this.fragments) {
+            if (!this.verdicts.has(text) && isIgnoredText(text)) this.verdicts.set(text, false);
         }
     }
 

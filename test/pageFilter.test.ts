@@ -7,7 +7,7 @@ import { openFakePage } from "./fakePage.ts";
 
 const LONGER_THAN_PAGE_CHANGE_DELAY_MS = 300;
 
-/** Hides every text containing "bad", and remembers which texts it was asked about. */
+/** Hides every text containing "bad things", and remembers which texts it was asked about. */
 class FakePipeline implements Pipeline {
     readonly askedTexts: string[] = [];
 
@@ -44,7 +44,7 @@ const LONG_GOOD_TEXT = "This is good. ".repeat(35).trim(); // 489 characters, so
 const LONG_BAD_TEXT = "This is a bad. ".repeat(33).trim(); // 494 characters
 
 test("hides only the bad paragraph when its siblings are good", async (t) => {
-    const page = openFakePage("<p id='a'>good 1</p><p id='b'>good 2</p><p id='c'>bad</p>");
+    const page = openFakePage("<p id='a'>good things 1</p><p id='b'>good things 2</p><p id='c'>bad things</p>");
     await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["c"]);
 });
@@ -52,21 +52,21 @@ test("hides only the bad paragraph when its siblings are good", async (t) => {
 test("hides the highest element that has only bad content", async (t) => {
     const page = openFakePage(`
         <div id="outer">
-            <div id="good">good</div>
-            <div id="all-bad"><div id="x">bad 1</div><div id="y">bad 2</div></div>
+            <div id="good">good things</div>
+            <div id="all-bad"><div id="x">bad things 1</div><div id="y">bad things 2</div></div>
         </div>`);
     await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["all-bad"]);
 });
 
 test("never hides the whole page", async (t) => {
-    const page = openFakePage("<p id='a'>bad 1</p><p id='b'>bad 2</p>");
+    const page = openFakePage("<p id='a'>bad things 1</p><p id='b'>bad things 2</p>");
     await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["a", "b"]);
 });
 
 test("judges top to bottom and hides each text before judging the next", async (t) => {
-    const page = openFakePage("<p id='a'>bad 1</p><p id='b'>good</p><p id='c'>bad 2</p>");
+    const page = openFakePage("<p id='a'>bad things 1</p><p id='b'>good things</p><p id='c'>bad things 2</p>");
     const hiddenBeforeEachText: Record<string, string[]> = {};
     await filterPage(t, page, {
         shouldHide: async (text) => {
@@ -74,38 +74,46 @@ test("judges top to bottom and hides each text before judging the next", async (
             return text.includes("bad");
         },
     });
-    assert.deepEqual(hiddenBeforeEachText, { "bad 1": [], good: ["a"], "bad 2": ["a"] });
+    assert.deepEqual(hiddenBeforeEachText, { "bad things 1": [], "good things": ["a"], "bad things 2": ["a"] });
     assert.deepEqual(hiddenIds(page), ["a", "c"]);
 });
 
 test("after a page change, judges only texts it has not seen", async (t) => {
-    const page = openFakePage("<p id='a'>good</p><p id='b'>bad</p>");
+    const page = openFakePage("<p id='a'>good things</p><p id='b'>bad things</p>");
     const pipeline = new FakePipeline();
     await filterPage(t, page, pipeline);
 
-    page.insertAdjacentHTML("beforeend", "<p id='c'>bad</p><p id='d'>bad and new</p>");
+    page.insertAdjacentHTML("beforeend", "<p id='c'>bad things</p><p id='d'>bad and new</p>");
     await wait(LONGER_THAN_PAGE_CHANGE_DELAY_MS);
 
-    assert.deepEqual(pipeline.askedTexts, ["good", "bad", "bad and new"]);
+    assert.deepEqual(pipeline.askedTexts, ["good things", "bad things", "bad and new"]);
     assert.deepEqual(hiddenIds(page), ["b", "c", "d"]);
 });
 
+test("asks about a repeated text once, and never about ignored texts", async (t) => {
+    const page = openFakePage("<p>bad things</p><p>bad things</p><p id='short'>bad</p><p>2 days ago</p><p>Share this article</p>");
+    const pipeline = new FakePipeline();
+    await filterPage(t, page, pipeline);
+    assert.deepEqual(pipeline.askedTexts, ["bad things"]);
+    assert.equal(page.querySelector("#short")!.hasAttribute(HIDDEN_ATTRIBUTE), false);
+});
+
 test("shows an element again when its text becomes good", async (t) => {
-    const page = openFakePage("<p>good</p><p id='changing'>bad</p>");
+    const page = openFakePage("<p>good things</p><p id='changing'>bad things</p>");
     await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["changing"]);
 
-    page.querySelector("#changing")!.textContent = "now good";
+    page.querySelector("#changing")!.textContent = "now good things";
     await wait(LONGER_THAN_PAGE_CHANGE_DELAY_MS);
     assert.deepEqual(hiddenIds(page), []);
 });
 
 test("keeps a text visible when the pipeline fails, and judges the rest", async (t) => {
     t.mock.method(console, "warn", () => {});
-    const page = openFakePage("<p id='a'>broken</p><p id='b'>bad</p>");
+    const page = openFakePage("<p id='a'>broken text</p><p id='b'>bad things</p>");
     await filterPage(t, page, {
         shouldHide: async (text) => {
-            if (text === "broken") throw new Error("model crashed");
+            if (text === "broken text") throw new Error("model crashed");
             return true;
         },
     });
@@ -113,7 +121,7 @@ test("keeps a text visible when the pipeline fails, and judges the rest", async 
 });
 
 test("stop() shows everything again", async (t) => {
-    const page = openFakePage("<p>good</p><p id='b'>bad</p>");
+    const page = openFakePage("<p>good things</p><p id='b'>bad things</p>");
     const filter = await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["b"]);
     filter.stop();
@@ -122,9 +130,9 @@ test("stop() shows everything again", async (t) => {
 
 test("a click reveals the whole hidden element, without opening the link inside", async (t) => {
     const page = openFakePage(`
-        <p>good</p>
-        <div id="card"><h3>bad title</h3><a id="link" href="#opened">bad link</a></div>
-        <p id="other">bad</p>`);
+        <p>good things</p>
+        <div id="card"><h3>bad things title</h3><a id="link" href="#opened">bad things link</a></div>
+        <p id="other">bad things</p>`);
     await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["card", "other"]);
 
@@ -140,7 +148,7 @@ test("a click reveals the whole hidden element, without opening the link inside"
 });
 
 test("revealed content stays visible after the page changes", async (t) => {
-    const page = openFakePage("<p>good</p><p id='b'>bad</p>");
+    const page = openFakePage("<p>good things</p><p id='b'>bad things</p>");
     await filterPage(t, page, new FakePipeline());
     page.querySelector<HTMLElement>("#b")!.click();
 
@@ -151,14 +159,14 @@ test("revealed content stays visible after the page changes", async (t) => {
 
 test("never hides a display: contents wrapper, because a blur has no effect on it", async (t) => {
     const page = openFakePage(`
-        <p>good</p>
-        <div id="wrapper" style="display: contents"><p id="a">bad 1</p><p id="b">bad 2</p></div>`);
+        <p>good things</p>
+        <div id="wrapper" style="display: contents"><p id="a">bad things 1</p><p id="b">bad things 2</p></div>`);
     await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["a", "b"]);
 });
 
 test("revealed content stays visible when its text changes", async (t) => {
-    const page = openFakePage("<p>good</p><div id='post'><p id='text'>bad post...</p></div>");
+    const page = openFakePage("<p>good things</p><div id='post'><p id='text'>bad post...</p></div>");
     await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["post"]);
 
@@ -170,7 +178,7 @@ test("revealed content stays visible when its text changes", async (t) => {
 });
 
 test("stop() also shows elements that are off the page at that moment", async (t) => {
-    const page = openFakePage("<p>good</p><div id='tab'><p>good</p><p id='b'>bad</p></div>");
+    const page = openFakePage("<p>good things</p><div id='tab'><p>good things</p><p id='b'>bad things</p></div>");
     const filter = await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["b"]);
 
@@ -189,17 +197,17 @@ test("blurs only the bad piece of a long text", async (t) => {
 });
 
 test("hides the whole element when every piece of a long text is bad", async (t) => {
-    const page = openFakePage(`<p>good</p><p id="long">${LONG_BAD_TEXT} ${LONG_BAD_TEXT}</p>`);
+    const page = openFakePage(`<p>good things</p><p id="long">${LONG_BAD_TEXT} ${LONG_BAD_TEXT}</p>`);
     await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["long"]);
     assert.deepEqual(blurredTexts(), []);
 });
 
 test("blurs bad text that shares its element with a good block", async (t) => {
-    const page = openFakePage("<div id='outer'>bad <p>good</p></div>");
+    const page = openFakePage("<div id='outer'>bad things <p>good things</p></div>");
     await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), []);
-    assert.deepEqual(blurredTexts(), ["bad"]);
+    assert.deepEqual(blurredTexts(), ["bad things"]);
 });
 
 test("a click on a blurred piece reveals only that piece", async (t) => {
@@ -266,7 +274,7 @@ test("hides a picture inside a bad piece, and a click on it reveals the piece", 
     const halfOfBadText = "This is a bad. ".repeat(16);
     const page = openFakePage(`
         <div>${LONG_GOOD_TEXT} ${halfOfBadText}<img id="inside">${halfOfBadText}
-            <p>good <img id="in-good-block"></p> ${LONG_GOOD_TEXT} <img id="after"></div>`);
+            <p>good things <img id="in-good-block"></p> ${LONG_GOOD_TEXT} <img id="after"></div>`);
     await filterPage(t, page, new FakePipeline());
     assert.deepEqual(hiddenIds(page), ["inside"]);
 
@@ -276,7 +284,7 @@ test("hides a picture inside a bad piece, and a click on it reveals the piece", 
 });
 
 test("a stopped filter does not touch what a new filter hides", async (t) => {
-    const page = openFakePage("<p>good</p><p id='b'>bad</p><div>bad <p>good</p></div>");
+    const page = openFakePage("<p>good things</p><p id='b'>bad things</p><div>bad things <p>good things</p></div>");
     let answerOldFilter = (_isBad: boolean) => {};
     const oldFilter = await filterPage(t, page, { shouldHide: () => new Promise((resolve) => (answerOldFilter = resolve)) });
     oldFilter.stop();
@@ -285,5 +293,5 @@ test("a stopped filter does not touch what a new filter hides", async (t) => {
     answerOldFilter(false);
     await wait(0);
     assert.deepEqual(hiddenIds(page), ["b"]);
-    assert.deepEqual(blurredTexts(), ["bad"]);
+    assert.deepEqual(blurredTexts(), ["bad things"]);
 });
