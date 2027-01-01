@@ -1,11 +1,15 @@
 import { StepSlider, type SliderStep } from "../components/StepSlider.tsx";
-import type { FilterRule, IntelligenceMode } from "../uiState.ts";
+import type { FilterRule, FilterSensitivity, IntelligenceMode } from "../uiState.ts";
 import { RuleEditorCard } from "./RuleEditorCard.tsx";
 
-const THRESHOLD_OPTIONS: readonly [SliderStep<number>, SliderStep<number>, SliderStep<number>] = [
-    { value: 0.5, label: "Hide more" },
-    { value: 0.75, label: "Balanced" },
-    { value: 0.9, label: "Hide less" },
+const SENSITIVITY_OPTIONS: readonly [
+    SliderStep<FilterSensitivity>,
+    SliderStep<FilterSensitivity>,
+    SliderStep<FilterSensitivity>,
+] = [
+    { value: "hide-more", label: "Hide more" },
+    { value: "balanced", label: "Balanced" },
+    { value: "hide-less", label: "Hide less" },
 ];
 
 const INTELLIGENCE_OPTIONS: readonly [
@@ -20,9 +24,9 @@ const INTELLIGENCE_OPTIONS: readonly [
 
 type RulesTabProps = {
     rules: FilterRule[];
-    threshold: number;
+    sensitivity: FilterSensitivity;
     intelligenceMode: IntelligenceMode;
-    onUpdateThreshold: (threshold: number) => void;
+    onUpdateSensitivity: (sensitivity: FilterSensitivity) => void;
     onUpdateIntelligenceMode: (mode: IntelligenceMode) => void;
     onAddBlank: () => void;
     onUpdateRule: (id: string, patch: Partial<FilterRule>) => void;
@@ -31,9 +35,9 @@ type RulesTabProps = {
 
 export function RulesTab({
     rules,
-    threshold,
+    sensitivity,
     intelligenceMode,
-    onUpdateThreshold,
+    onUpdateSensitivity,
     onUpdateIntelligenceMode,
     onAddBlank,
     onUpdateRule,
@@ -63,9 +67,9 @@ export function RulesTab({
                 <StepSlider
                     title="Filter sensitivity"
                     description="Move left to hide more, sometimes too much. Move right to hide less and risk missing matches."
-                    steps={THRESHOLD_OPTIONS}
-                    value={threshold}
-                    onChange={onUpdateThreshold}
+                    steps={SENSITIVITY_OPTIONS}
+                    value={sensitivity}
+                    onChange={onUpdateSensitivity}
                 />
 
                 <StepSlider

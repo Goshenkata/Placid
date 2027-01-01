@@ -5,7 +5,8 @@ export type PipelineKind = "discriminative" | "embedding-llm";
 export type BackendKind = "webgpu" | "wasm" | "unknown";
 export type IntelligenceMode = "best-speed" | "better-intelligence" | "best-intelligence";
 
-export const THRESHOLD_STEPS = [0.5, 0.75, 0.9] as const;
+/** How eagerly Placid hides text. Each pipeline turns this into its own threshold. */
+export type FilterSensitivity = "hide-more" | "balanced" | "hide-less";
 
 export type FilterRule = {
     id: string;
@@ -23,7 +24,7 @@ export type PlacidSettings = {
     pausedDomains: string[];
     pipeline: PipelineKind;
     intelligenceMode: IntelligenceMode;
-    threshold: number;
+    sensitivity: FilterSensitivity;
     rules: FilterRule[];
 };
 
@@ -73,7 +74,7 @@ export const DEFAULT_SETTINGS: PlacidSettings = {
     pausedDomains: ["docs.github.com", "developer.mozilla.org"],
     pipeline: "discriminative",
     intelligenceMode: "best-speed",
-    threshold: 0.75,
+    sensitivity: "balanced",
     rules: [ ],
 };
 
@@ -81,11 +82,6 @@ export const DEFAULT_SETTINGS: PlacidSettings = {
 export function isFilteringOn(settings: PlacidSettings, domain: string): boolean {
     const hasActiveRule = settings.rules.some(isActiveRule);
     return settings.enabled && hasActiveRule && !settings.pausedDomains.includes(domain);
-}
-
-function snapThreshold(value: unknown): number {
-    if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_SETTINGS.threshold;
-    return THRESHOLD_STEPS.reduce((best, step) => (Math.abs(step - value) < Math.abs(best - value) ? step : best));
 }
 
 // Older versions stored the entire question in each rule.
@@ -108,7 +104,6 @@ function mergeSettings(saved: Partial<PlacidSettings> | undefined): PlacidSettin
     return {
         ...structuredClone(DEFAULT_SETTINGS),
         ...saved,
-        threshold: snapThreshold(saved.threshold),
         intelligenceMode,
         rules: Array.isArray(saved.rules) ? saved.rules.map(readRule) : structuredClone(DEFAULT_SETTINGS.rules),
         pausedDomains: Array.isArray(saved.pausedDomains) ? saved.pausedDomains : [...DEFAULT_SETTINGS.pausedDomains],
