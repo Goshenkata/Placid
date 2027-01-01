@@ -1,6 +1,6 @@
 {
   "name": "placid",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Browser extension for context filtering with AI",
   "private": true,
   "type": "module",
