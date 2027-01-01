@@ -1,7 +1,11 @@
+import type { DecisionModelName } from "../models/discriminative/decisionModels.ts";
 import type { ScoringSession } from "../models/modelTypes.ts";
 import { type FilterRule, type FilterSensitivity, isActiveRule, type PlacidSettings } from "../shared/protocol.ts";
 import { topicQuestion } from "../shared/topicPrompt.ts";
 import type { Pipeline } from "./pipeline.ts";
+
+/** The model this pipeline asks. Change it here to try another one. */
+export const DECISION_MODEL: DecisionModelName = "d1-omni";
 
 /** The lowest score that counts as a match. Starting values, not based on experiments yet. */
 const THRESHOLDS: Record<FilterSensitivity, number> = {
@@ -10,7 +14,7 @@ const THRESHOLDS: Record<FilterSensitivity, number> = {
     "hide-less": 0.9,
 };
 
-/** Asks one scoring model (d1-omni) about all rules. */
+/** Asks the decision model about all rules. */
 export class DiscriminativePipeline implements Pipeline {
     private readonly model: ScoringSession;
     private readonly rules: FilterRule[];
