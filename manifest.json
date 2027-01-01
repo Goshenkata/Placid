@@ -3,6 +3,9 @@
   "name": "Placid",
   "version": "0.1.0",
   "description": "Context filtering with AI",
+  "icons": {
+    "128": "src/resources/icons/icon128.png"
+  },
   "minimum_chrome_version": "140",
   "permissions": ["storage", "activeTab", "offscreen"],
   "action": {
