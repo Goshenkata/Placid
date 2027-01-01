@@ -1,5 +1,5 @@
 import type { ScoringSession } from "../models/modelTypes.ts";
-import { type FilterRule, type FilterSensitivity, isActiveRule } from "../shared/protocol.ts";
+import { type FilterRule, type FilterSensitivity, isActiveRule, type PlacidSettings } from "../shared/protocol.ts";
 import { normalizeTopic } from "../shared/topicPrompt.ts";
 import type { Pipeline } from "./pipeline.ts";
 
@@ -26,10 +26,10 @@ export class EmbeddingPipeline implements Pipeline {
     private readonly rules: FilterRule[];
     private readonly threshold: number;
 
-    constructor(model: ScoringSession, rules: FilterRule[], sensitivity: FilterSensitivity) {
+    constructor(model: ScoringSession, settings: PlacidSettings) {
         this.model = model;
-        this.rules = rules.filter(isActiveRule);
-        this.threshold = THRESHOLDS[sensitivity];
+        this.rules = settings.rules.filter(isActiveRule);
+        this.threshold = THRESHOLDS[settings.sensitivity];
     }
 
     /** True as soon as one rule matches. */
