@@ -1,5 +1,7 @@
-import { PreTrainedTokenizer, Tensor } from "@huggingface/transformers";
+import type { PreTrainedTokenizer, Tensor } from "@huggingface/transformers";
 import type { ScoringSession } from "../modelTypes";
+import { escapeSpecialTokens } from "../specialTokens.ts";
+import { int64Tensor, paddedRows } from "../tensors.ts";
 
 /** Runs d1 once: its named input tensors in, one score per option (`logits`) out. */
 export type D1Forward = (inputs: Record<string, Tensor>) => Promise<{ logits: Tensor }>;
@@ -98,10 +100,8 @@ export class D1OmniSession implements ScoringSession {
         return { ids, markers };
     }
 
-    /** Text -> token ids, with `<|name|>` escaped to `<¦name¦>` so page text can't fake a special token. */
     private tokenize(text: string): number[] {
-        const escaped = text.replace(/<\|([A-Za-z0-9_]+)\|>/g, "<¦$1¦>");
-        return Array.from(this.tokenizer(escaped, { add_special_tokens: false }).input_ids.data as BigInt64Array, Number);
+        return Array.from(this.tokenizer(escapeSpecialTokens(text), { add_special_tokens: false }).input_ids.data as BigInt64Array, Number);
     }
 
     /** Turns d1's two scores into a probability: 0.5 when they are equal, close to 1 when yes is far ahead. */
@@ -110,22 +110,14 @@ export class D1OmniSession implements ScoringSession {
     }
 }
 
-/** One row per request. Shorter rows are padded with zeros, which the attention mask hides from d1. */
+/** One row per request. */
 function toTensors(requests: D1Request[]): Record<string, Tensor> {
-    const rowLength = Math.max(...requests.map(({ ids }) => ids.length));
-    const padded = (row: number[]) => [...row, ...Array<number>(rowLength - row.length).fill(0)];
     return {
-        input_ids: int64Tensor(requests.map(({ ids }) => padded(ids))),
-        attention_mask: int64Tensor(requests.map(({ ids }) => padded(ids.map(() => 1)))), // 1 = look at this token
+        input_ids: int64Tensor(paddedRows(requests.map(({ ids }) => ids))),
+        attention_mask: int64Tensor(paddedRows(requests.map(({ ids }) => ids.map(() => 1)))), // 1 = look at this token
         prefix_len: int64Tensor(requests.map(() => 0)), // number of image/audio tokens before the text: none
         marker_pos: int64Tensor(requests.map(({ markers }) => markers)),
         marker_mask: int64Tensor(requests.map(({ markers }) => markers.map(() => 1))),
         qtype: int64Tensor(requests.map(() => YES_NO_QUESTION_TYPE)),
     };
-}
-
-/** A list becomes a 1D tensor, a list of equally long rows a 2D one. */
-function int64Tensor(values: number[] | number[][]): Tensor {
-    const dims = Array.isArray(values[0]) ? [values.length, values[0].length] : [values.length];
-    return new Tensor("int64", BigInt64Array.from(values.flat(), BigInt), dims);
 }

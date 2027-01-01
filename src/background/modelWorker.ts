@@ -1,5 +1,5 @@
 import type { ForwardedRequest, ModelStatusSnapshot, ShouldHideResponse, StatusResponse } from "../shared/protocol.ts";
-import { createD1Model } from "./d1Model.ts";
+import { createReportedDecisionModel } from "./reportedDecisionModel.ts";
 import { ModelRequestHandler } from "./modelRequestHandler.ts";
 
 export type WorkerRequest = ForwardedRequest & { id: number };
@@ -9,7 +9,7 @@ function reply(message: WorkerReply) {
     self.postMessage(message);
 }
 
-const handler = new ModelRequestHandler(createD1Model((status) => reply({ status })));
+const handler = new ModelRequestHandler(createReportedDecisionModel((status) => reply({ status })));
 
 self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
     const { id, request, settings } = data;

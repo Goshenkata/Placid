@@ -124,7 +124,7 @@ export function openOptionsView(): void {
     void chrome.runtime.openOptionsPage();
 }
 
-/** Rough client-side estimate of token count so users stay within D1OmniSession's 95-token limit. */
+/** Rough client-side estimate of token count so users stay within d1-omni's 95-token limit, the strictest of our decision models. */
 export function estimateQuestionTokens(question: string): number {
     const trimmed = question.trim();
     if (!trimmed) return 0;
