@@ -116,10 +116,10 @@ export function OptionsApp() {
                     {activeTab === "rules" && (
                         <RulesTab
                             rules={settings.rules}
-                            threshold={settings.threshold}
+                            sensitivity={settings.sensitivity}
                             intelligenceMode={settings.intelligenceMode}
-                            onUpdateThreshold={(threshold) =>
-                                void updateAndSaveSettings((prev) => ({ ...prev, threshold }))
+                            onUpdateSensitivity={(sensitivity) =>
+                                void updateAndSaveSettings((prev) => ({ ...prev, sensitivity }))
                             }
                             onUpdateIntelligenceMode={handleUpdateIntelligenceMode}
                             onAddBlank={() => {

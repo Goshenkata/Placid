@@ -6,9 +6,9 @@ import { DEFAULT_SETTINGS, type IntelligenceMode } from "../src/shared/protocol.
 const MODES: IntelligenceMode[] = ["best-speed", "better-intelligence", "best-intelligence"];
 
 for (const intelligenceMode of MODES) {
-    test(`${intelligenceMode} filters with the user's rules and threshold`, async () => {
+    test(`${intelligenceMode} filters with the user's rules and sensitivity`, async () => {
         const rules = [{ id: "1", label: "Sports", topic: "sports", enabled: true }];
-        const settings = { ...DEFAULT_SETTINGS, intelligenceMode, rules, threshold: 0.9 };
+        const settings = { ...DEFAULT_SETTINGS, intelligenceMode, rules, sensitivity: "hide-less" as const };
         const loadD1 = async () => ({ score: async (text: string) => [text === "football" ? 0.95 : 0.8] });
 
         const pipeline = await createPipeline(settings, loadD1);
