@@ -6,7 +6,6 @@ import {
     type PretrainedConfig,
     type ProgressInfo,
 } from "@huggingface/transformers";
-import { withoutFirefoxGpuWait } from "../../utils/firefoxGpuWait.ts";
 import { TransformersModel } from "../transformersModel.ts";
 import { EmbeddingSession } from "./embeddingSession.ts";
 
@@ -38,7 +37,7 @@ export class EmbeddingModel extends TransformersModel<EmbeddingSession> {
             progress_callback: (info: ProgressInfo) => this.reportProgress("model", info),
         });
         this.loadedModels.push(model);
-        return new EmbeddingSession((inputs) => withoutFirefoxGpuWait(() => model(inputs)), tokenizer, EmbeddingModel.MAX_TOKENS);
+        return new EmbeddingSession((inputs) => model(inputs), tokenizer, EmbeddingModel.MAX_TOKENS);
     }
 
     /** The repo's config.json minus vision and audio, so their files are never downloaded. */
