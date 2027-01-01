@@ -35,21 +35,12 @@ export type ModelStatusSnapshot = {
     error?: string;
 };
 
-export type TabFilterStats = {
-    domain: string;
-    totalFiltered: number;
-    scannedCount: number;
-    matchesByRule: Record<string, number>;
-};
-
 export type RuntimeRequest =
     | { type: "placid:should-hide"; text: string }
     | { type: "placid:get-status" }
     | { type: "placid:load-model" }
     | { type: "placid:status-update"; status: ModelStatusSnapshot }
-    | { type: "placid:report-tab-stats"; stats: TabFilterStats }
-    | { type: "placid:get-tab-stats"; tabId: number }
-    | { type: "placid:rescan-tab"; tabId?: number };
+    | { type: "placid:get-filtered-count" };
 
 /** The requests that need the model. */
 const MODEL_REQUEST_TYPES = ["placid:should-hide", "placid:get-status", "placid:load-model"] as const;

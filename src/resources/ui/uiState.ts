@@ -4,7 +4,6 @@ import {
     type ModelStatusSnapshot,
     type RuntimeRequest,
     type StatusResponse,
-    type TabFilterStats,
 } from "../../shared/protocol.ts";
 
 export {
@@ -21,7 +20,6 @@ export {
     type ModelStatusSnapshot,
     type PipelineKind,
     type PlacidSettings,
-    type TabFilterStats,
 } from "../../shared/protocol.ts";
 
 export const MODEL_STATE_INFO: Record<
@@ -101,23 +99,13 @@ export async function getActiveTabInfo(): Promise<{ tabId: number | null; domain
     return { tabId, domain: filterable ? hostname : "Browser page", filterable };
 }
 
-export async function fetchTabStats(tabId: number | null): Promise<TabFilterStats | null> {
-    if (tabId == null) return null;
+/** Asks the page itself. Pages without our content script, like the browser's own, have nothing filtered. */
+export async function fetchFilteredCount(tabId: number): Promise<number> {
     try {
-        const res = (await chrome.runtime.sendMessage({
-            type: "placid:get-tab-stats",
-            tabId,
-        } satisfies RuntimeRequest)) as { ok?: boolean; stats?: TabFilterStats | null } | undefined;
-        return res?.ok ? (res.stats ?? null) : null;
+        return await chrome.tabs.sendMessage(tabId, { type: "placid:get-filtered-count" } satisfies RuntimeRequest);
     } catch {
-        return null;
+        return 0;
     }
-}
-
-export async function requestTabRescan(tabId: number | null): Promise<void> {
-    await chrome.runtime
-        .sendMessage({ type: "placid:rescan-tab", tabId: tabId ?? undefined } satisfies RuntimeRequest)
-        .catch(() => {});
 }
 
 export function openOptionsView(): void {

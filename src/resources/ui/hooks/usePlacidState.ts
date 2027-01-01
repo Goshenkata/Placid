@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
     DEFAULT_SETTINGS,
+    fetchFilteredCount,
     fetchModelStatus,
-    fetchTabStats,
     getActiveTabInfo,
     loadSettings,
     onModelStatusUpdated,
@@ -11,7 +11,6 @@ import {
     saveSettings,
     type ModelStatusSnapshot,
     type PlacidSettings,
-    type TabFilterStats,
 } from "../uiState.ts";
 
 export type ActiveTabInfo = {
@@ -20,7 +19,7 @@ export type ActiveTabInfo = {
     filterable: boolean;
 };
 
-export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
+export function usePlacidState(options: { pollFilteredCount?: boolean } = {}) {
     const [settings, setSettings] = useState<PlacidSettings>(DEFAULT_SETTINGS);
     const currentSettings = useRef(settings);
     const [modelStatus, setModelStatus] = useState<ModelStatusSnapshot>({
@@ -33,7 +32,7 @@ export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
         domain: "Loading…",
         filterable: false,
     });
-    const [tabStats, setTabStats] = useState<TabFilterStats | null>(null);
+    const [filteredCount, setFilteredCount] = useState(0);
     const [loadingModel, setLoadingModel] = useState(false);
 
     useEffect(() => {
@@ -54,12 +53,9 @@ export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
             if (mounted) setModelStatus(status);
         });
 
-        if (options.pollTabStats) {
-            void getActiveTabInfo().then(async (tab) => {
-                if (!mounted) return;
-                setActiveTab(tab);
-                const stats = await fetchTabStats(tab.tabId);
-                if (mounted) setTabStats(stats);
+        if (options.pollFilteredCount) {
+            void getActiveTabInfo().then((tab) => {
+                if (mounted) setActiveTab(tab);
             });
         }
 
@@ -70,16 +66,16 @@ export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
         return () => {
             mounted = false;
         };
-    }, [options.pollTabStats]);
+    }, [options.pollFilteredCount]);
 
     useEffect(() => {
-        if (!options.pollTabStats || activeTab.tabId == null) return;
-        const id = window.setInterval(async () => {
-            const stats = await fetchTabStats(activeTab.tabId);
-            setTabStats(stats);
-        }, 1000);
+        const { tabId } = activeTab;
+        if (!options.pollFilteredCount || tabId == null) return;
+        const updateCount = () => void fetchFilteredCount(tabId).then(setFilteredCount);
+        updateCount();
+        const id = window.setInterval(updateCount, 1000);
         return () => window.clearInterval(id);
-    }, [options.pollTabStats, activeTab.tabId]);
+    }, [options.pollFilteredCount, activeTab]);
 
     const updateAndSaveSettings = useCallback((updater: (prev: PlacidSettings) => PlacidSettings) => {
         const next = updater(currentSettings.current);
@@ -104,7 +100,7 @@ export function usePlacidState(options: { pollTabStats?: boolean } = {}) {
         settings,
         modelStatus,
         activeTab,
-        tabStats,
+        filteredCount,
         loadingModel,
         updateAndSaveSettings,
         triggerModelLoad,

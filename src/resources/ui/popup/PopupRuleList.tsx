@@ -6,7 +6,6 @@ import { type FilterRule, isActiveRule } from "../uiState.ts";
 type PopupRuleListProps = {
     rules: FilterRule[];
     onSave: (draft: { id?: string; label: string; topic: string }) => Promise<void>;
-    matchesByRule: Record<string, number>;
     onToggleRule: (ruleId: string, enabled: boolean) => void;
 };
 
@@ -45,7 +44,7 @@ function EditableText({ value, label, onSave }: EditableTextProps) {
     );
 }
 
-export function PopupRuleList({ rules, onSave, matchesByRule, onToggleRule }: PopupRuleListProps) {
+export function PopupRuleList({ rules, onSave, onToggleRule }: PopupRuleListProps) {
     const [draft, setDraft] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(false);
@@ -134,7 +133,6 @@ export function PopupRuleList({ rules, onSave, matchesByRule, onToggleRule }: Po
                 ) : (
                     rules.map((rule) => {
                         const singleLine = rule.label === rule.topic;
-                        const matchCount = matchesByRule[rule.id] ?? 0;
                         return (
                             <div
                                 key={rule.id}
@@ -153,11 +151,6 @@ export function PopupRuleList({ rules, onSave, matchesByRule, onToggleRule }: Po
                                                 })}
                                             />
                                         </span>
-                                        {matchCount > 0 && (
-                                            <span className="rounded-full bg-teal-50 px-1.5 py-0.2 text-[10.5px] font-semibold text-teal-800 tabular-nums dark:bg-teal-500/15 dark:text-teal-300">
-                                                {matchCount}
-                                            </span>
-                                        )}
                                     </div>
                                     {!singleLine && (
                                         <div className="mt-0.5 line-clamp-2 text-[11.5px] text-slate-600 dark:text-slate-400">
