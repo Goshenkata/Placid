@@ -62,18 +62,16 @@ export class D1OmniSession implements ScoringSession {
 
     /** d1's P(yes), 0 to 1, for each rule asked as a yes/no question, all in one run. Throws if the text or a rule is too long. */
     async score(text: string, rules: string[]): Promise<number[]> {
-        const textTokens = this.tokenize(text);
-        const requests = rules.map((rule) => this.encode(textTokens, this.tokenize(rule)));
+        const requests = rules.map((rule) => this.encode(text, rule));
         const { logits } = await this.forward(toTensors(requests));
-
-        // Two scores per rule, in option order: [false, true].
-        const scores = logits.data as Float32Array;
-        // Softmax over two options = sigmoid of the score difference.
-        return rules.map((_, i) => 1 / (1 + Math.exp((scores[2 * i] - scores[2 * i + 1]) / this.temperature)));
+        const answers = logits.tolist() as [noScore: number, yesScore: number][]; // one per rule
+        return answers.map(([noScore, yesScore]) => this.probabilityOfYes(noScore, yesScore));
     }
 
     /** Builds d1's input for one yes/no question (port of prompt.py `encode()`). */
-    private encode(textTokens: number[], questionTokens: number[]): D1Request {
+    private encode(text: string, rule: string): D1Request {
+        const textTokens = this.tokenize(text);
+        const questionTokens = this.tokenize(rule); // d1 calls the rule a "question"
         const maxTextTokens = this.maxLength - this.fixedTokenCount - questionTokens.length;
         if (questionTokens.length > D1OmniSession.QUESTION_MAX_TOKENS) {
             throw new Error(`Rule is ${questionTokens.length} tokens; d1 accepts at most ${D1OmniSession.QUESTION_MAX_TOKENS}.`);
@@ -104,6 +102,11 @@ export class D1OmniSession implements ScoringSession {
     private tokenize(text: string): number[] {
         const escaped = text.replace(/<\|([A-Za-z0-9_]+)\|>/g, "<¦$1¦>");
         return Array.from(this.tokenizer(escaped, { add_special_tokens: false }).input_ids.data as BigInt64Array, Number);
+    }
+
+    /** Turns d1's two scores into a probability: 0.5 when they are equal, close to 1 when yes is far ahead. */
+    private probabilityOfYes(noScore: number, yesScore: number): number {
+        return 1 / (1 + Math.exp((noScore - yesScore) / this.temperature));
     }
 }
 

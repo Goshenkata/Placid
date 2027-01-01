@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { PreTrainedTokenizer, Tensor } from "@huggingface/transformers";
+import { type PreTrainedTokenizer, Tensor } from "@huggingface/transformers";
 import { D1OmniSession, type D1Forward } from "../src/models/discriminative/d1OmniSession.ts";
 
 // Fake tokenizer: one token per word. Special tokens get their own ids, every other word is 500.
@@ -29,7 +29,7 @@ function fakeTokenizer(): PreTrainedTokenizer {
 function fakeModel(noScore: number, yesScore: number): D1Forward & { lastInputs: Record<string, Tensor> | null } {
     const model = async (inputs: Record<string, Tensor>) => {
         model.lastInputs = inputs;
-        return { logits: { data: new Float32Array([noScore, yesScore]) } as unknown as Tensor };
+        return { logits: new Tensor("float32", [noScore, yesScore], [1, 2]) };
     };
     model.lastInputs = null as Record<string, Tensor> | null;
     return model;
@@ -70,7 +70,7 @@ test("asks several rules in one run, padding the shorter ones", async () => {
     const inputs: Record<string, Tensor>[] = [];
     const model: D1Forward = async (input) => {
         inputs.push(input);
-        return { logits: { data: new Float32Array([0, 0, 0, 2]) } as unknown as Tensor };
+        return { logits: new Tensor("float32", [0, 0, 0, 2], [2, 2]) };
     };
     const session = new D1OmniSession(model, fakeTokenizer(), 1000, 2);
     assert.deepEqual(await session.score("some text", ["a longer question", "short"]), [0.5, 1 / (1 + Math.exp(-1))]);
