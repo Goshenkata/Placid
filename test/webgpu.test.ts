@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hasGpuAdapter } from "../src/utils/webgpu.ts";
+import { gpuSupports16BitFloats, hasGpuAdapter } from "../src/utils/webgpu.ts";
 
 // Pretends to be the browser: navigator.gpu.requestAdapter() returns `adapter`.
 function fakeNavigator(gpu: unknown) {
@@ -31,4 +31,15 @@ test("an empty first answer is asked again", async () => {
 test("a real GPU adapter", async () => {
     fakeNavigator({ requestAdapter: async () => ({ info: { isFallbackAdapter: false } }) });
     assert.equal(await hasGpuAdapter(), true);
+});
+
+test("16-bit floats: only when the adapter lists shader-f16", async () => {
+    fakeNavigator({ requestAdapter: async () => ({ features: new Set(["shader-f16"]) }) });
+    assert.equal(await gpuSupports16BitFloats(), true);
+
+    fakeNavigator({ requestAdapter: async () => ({ features: new Set() }) });
+    assert.equal(await gpuSupports16BitFloats(), false);
+
+    fakeNavigator(undefined);
+    assert.equal(await gpuSupports16BitFloats(), false);
 });

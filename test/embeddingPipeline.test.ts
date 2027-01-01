@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { ScoringSession } from "../src/models/modelTypes.ts";
 import { EmbeddingPipeline } from "../src/pipeline/embeddingPipeline.ts";
 import { type FilterRule, THRESHOLD_STEPS } from "../src/shared/protocol.ts";
 
@@ -9,17 +10,20 @@ function rule(topic: string, enabled = true): FilterRule {
     return { id: topic, label: topic, topic, enabled };
 }
 
+/** A model whose score for each topic comes from `scoreTopic`. */
+function modelScoring(scoreTopic: (topic: string) => number): ScoringSession {
+    return { score: async (_text, topics) => topics.map(scoreTopic) };
+}
+
 /** A model that gives each topic a fixed similarity (the baseline 0.6) and remembers which topics it was asked about. */
 function fakeModel(similarities: Record<string, number>) {
     const askedTopics: string[] = [];
-    return {
-        askedTopics,
-        score: async (_text: string, topic: string) => {
-            if (topic === BASELINE) return 0.6;
-            askedTopics.push(topic);
-            return similarities[topic];
-        },
-    };
+    const model = modelScoring((topic) => {
+        if (topic === BASELINE) return 0.6;
+        askedTopics.push(topic);
+        return similarities[topic];
+    });
+    return { ...model, askedTopics };
 }
 
 test("compares the text with a description of each topic and ignores blank rules", async () => {
@@ -58,12 +62,10 @@ test("skips disabled rules and stops at the first match", async () => {
 
 test("skips a rule the model can't handle, and still asks the others", async (t) => {
     t.mock.method(console, "warn", () => {});
-    const model = {
-        score: async (_text: string, topic: string) => {
-            if (topic === "A text about too long") throw new Error("Rule is 3000 tokens");
-            return topic === "A text about sports" ? 0.7 : 0.6;
-        },
-    };
+    const model = modelScoring((topic) => {
+        if (topic === "A text about too long") throw new Error("Rule is 3000 tokens");
+        return topic === "A text about sports" ? 0.7 : 0.6;
+    });
     const matching = new EmbeddingPipeline(model, [rule("too long"), rule("sports")], 0.75);
     assert.equal(await matching.shouldHide("text"), true);
 

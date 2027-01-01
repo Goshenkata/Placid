@@ -45,8 +45,8 @@ export class EmbeddingPipeline implements Pipeline {
 
     /** 0 to 1, so the user's threshold works here too: 0.5 when the text fits the topic as well as it fits "something". */
     private async confidence(text: string, topic: string): Promise<number> {
-        const similarity = await this.model.score(text, topicDescription(topic));
-        const baselineSimilarity = await this.model.score(text, topicDescription(BASELINE_TOPIC)); // the session caches the vectors
+        const descriptions = [topicDescription(topic), topicDescription(BASELINE_TOPIC)];
+        const [similarity, baselineSimilarity] = await this.model.score(text, descriptions); // the session caches the vectors
         return 1 / (1 + Math.exp((baselineSimilarity - similarity) / SIMILARITY_SCALE));
     }
 }
