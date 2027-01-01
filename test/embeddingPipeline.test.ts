@@ -3,19 +3,16 @@ import assert from "node:assert/strict";
 import { EmbeddingPipeline } from "../src/pipeline/embeddingPipeline.ts";
 import { type FilterRule, THRESHOLD_STEPS } from "../src/shared/protocol.ts";
 
-const NEUTRAL = "A text about something";
-
 function rule(topic: string, enabled = true): FilterRule {
     return { id: topic, label: topic, topic, enabled };
 }
 
-/** A model that gives each topic a fixed similarity (the neutral one 0.6) and remembers which topics it was asked about. */
+/** A model that gives each topic a fixed similarity and remembers which topics it was asked about. */
 function fakeModel(similarities: Record<string, number>) {
     const askedTopics: string[] = [];
     return {
         askedTopics,
         score: async (_text: string, topic: string) => {
-            if (topic === NEUTRAL) return 0.6;
             askedTopics.push(topic);
             return similarities[topic];
         },
@@ -29,24 +26,25 @@ test("compares the text with a description of each topic and ignores blank rules
     assert.deepEqual(model.askedTopics, ["A text about wars", "A text about sports", "A text about music"]);
 });
 
-test("hides a text when any topic clearly beats the neutral one", async () => {
-    const model = fakeModel({ "A text about sports": 0.5, "A text about politics": 0.65 });
+test("hides a text when any topic is similar enough", async () => {
+    const model = fakeModel({ "A text about sports": 0.5, "A text about politics": 0.7 });
     const pipeline = new EmbeddingPipeline(model, [rule("sports"), rule("politics")], 0.75);
     assert.equal(await pipeline.shouldHide("text"), true);
 });
 
-test("keeps a text that is no closer to the topic than to the neutral one", async () => {
-    const pipeline = new EmbeddingPipeline(fakeModel({ "A text about sports": 0.59 }), [rule("sports")], 0.5);
-    assert.equal(await pipeline.shouldHide("Read more"), false);
+test("keeps a text when no topic is similar enough", async () => {
+    const model = fakeModel({ "A text about sports": 0.5, "A text about politics": 0.6 });
+    const pipeline = new EmbeddingPipeline(model, [rule("sports"), rule("politics")], 0.75);
+    assert.equal(await pipeline.shouldHide("text"), false);
 });
 
-test("each step of the user's threshold asks for a closer topic", async () => {
+test("each step of the user's threshold has its own cutoff", async () => {
     const hiddenSteps = async (similarity: number) => {
         const model = fakeModel({ "A text about sports": similarity });
         const hides = THRESHOLD_STEPS.map((step) => new EmbeddingPipeline(model, [rule("sports")], step).shouldHide("text"));
         return (await Promise.all(hides)).filter(Boolean).length;
     };
-    assert.deepEqual(await Promise.all([0.59, 0.61, 0.62, 0.64].map(hiddenSteps)), [0, 1, 2, 3]);
+    assert.deepEqual(await Promise.all([0.64, 0.655, 0.67, 0.69].map(hiddenSteps)), [0, 1, 2, 3]);
 });
 
 test("skips disabled rules and stops at the first match", async () => {
