@@ -34,8 +34,11 @@
   "cross_origin_opener_policy": { "value": "same-origin" },
   "browser_specific_settings": {
     "gecko": {
-      "id": "placid@tusofia",
-      "strict_min_version": "150.0"
+      "id": "placid@placid.extension",
+      "strict_min_version": "150.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
     }
   }
 }

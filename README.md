@@ -37,6 +37,18 @@ npm run build
 
 Placid is faster with a graphics card that supports WebGPU, but it also works without one.
 
+## Package for the stores
+
+The store packages are built on Linux with Node.js 26.15.1 and npm 12.2.3. On another npm version, first run `npm install -g npm@12.2.3`.
+
+```bash
+npm ci
+npm run build
+zip -r placid.zip manifest.json LICENSE dist src/content.css src/resources/icons src/background/offscreen.html src/resources/ui/*/*.html
+```
+
+The build writes the minified code to `dist`. Its source is in `src`, and `package-lock.json` fixes the version of every library.
+
 ## Development
 
 ```bash
