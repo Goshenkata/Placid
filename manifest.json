@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Placid",
   "version": "0.0.1",
-  "description": "Context filtering with AI",
+  "description": "Blurs text about topics you choose, on any website. The AI runs on your computer, so what you read stays private.",
   "icons": {
     "128": "src/resources/icons/icon128.png"
   },
