@@ -25,7 +25,7 @@ function fakeModel(failures = 0) {
             await Promise.resolve();
             state = model.loads <= failures ? "error" : "ready";
             if (state === "error") throw new Error("offline");
-            return { score: async (text) => (text === "football" ? 1 : 0) };
+            return { score: async (text) => [text === "football" ? 1 : 0] };
         },
     };
     return model satisfies Model<ScoringSession>;

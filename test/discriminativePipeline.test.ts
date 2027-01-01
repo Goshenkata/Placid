@@ -12,9 +12,9 @@ function fakeModel(scores: Record<string, number>) {
     const askedQuestions: string[] = [];
     return {
         askedQuestions,
-        score: async (_text: string, question: string) => {
-            askedQuestions.push(question);
-            return scores[question];
+        score: async (_text: string, questions: string[]) => {
+            askedQuestions.push(...questions);
+            return questions.map((question) => scores[question]);
         },
     };
 }
@@ -42,19 +42,19 @@ test("keeps a text when every rule is below the threshold", async () => {
     assert.equal(await pipeline.shouldHide("text"), false);
 });
 
-test("skips disabled rules and stops at the first match", async () => {
+test("skips disabled rules and asks the others together", async () => {
     const model = fakeModel({ "Is this text about first?": 1 });
     const pipeline = new DiscriminativePipeline(model, [rule("off", false), rule("first"), rule("second")], 0.75);
     assert.equal(await pipeline.shouldHide("text"), true);
-    assert.deepEqual(model.askedQuestions, ["Is this text about first?"]);
+    assert.deepEqual(model.askedQuestions, ["Is this text about first?", "Is this text about second?"]);
 });
 
 test("skips a rule the model can't handle, and still asks the others", async (t) => {
     t.mock.method(console, "warn", () => {});
     const model = {
-        score: async (_text: string, question: string) => {
-            if (question === "Is this text about too long?") throw new Error("Rule is 120 tokens");
-            return question === "Is this text about sports?" ? 1 : 0;
+        score: async (_text: string, questions: string[]) => {
+            if (questions.includes("Is this text about too long?")) throw new Error("Rule is 120 tokens");
+            return questions.map((question) => (question === "Is this text about sports?" ? 1 : 0));
         },
     };
     const matching = new DiscriminativePipeline(model, [rule("too long"), rule("sports")], 0.75);

@@ -3,7 +3,7 @@ import { type FilterRule, isActiveRule } from "../shared/protocol.ts";
 import { topicQuestion } from "../shared/topicPrompt.ts";
 import type { Pipeline } from "./pipeline.ts";
 
-/** Asks one scoring model (d1-omni) about each rule. */
+/** Asks one scoring model (d1-omni) about all rules. */
 export class DiscriminativePipeline implements Pipeline {
     private readonly model: ScoringSession;
     private readonly rules: FilterRule[];
@@ -15,21 +15,31 @@ export class DiscriminativePipeline implements Pipeline {
         this.threshold = threshold;
     }
 
-    /** True as soon as one rule matches. */
+    /** True when at least one rule matches. */
     async shouldHide(text: string): Promise<boolean> {
-        for (const rule of this.rules) {
-            if (await this.matches(text, rule)) return true;
+        if (this.rules.length === 0) return false;
+        try {
+            return await this.matchesAny(text, this.rules);
+        } catch {
+            return this.matchesAnyOneByOne(text);
         }
-        return false;
+    }
+
+    /** All rules in one model run, which is faster than a run per rule. */
+    private async matchesAny(text: string, rules: FilterRule[]): Promise<boolean> {
+        const scores = await this.model.score(text, rules.map((rule) => topicQuestion(rule.topic)));
+        return scores.some((score) => score >= this.threshold);
     }
 
     /** A rule the model can't handle (for example, too long) doesn't match, so the other rules still count. */
-    private async matches(text: string, rule: FilterRule): Promise<boolean> {
-        try {
-            return (await this.model.score(text, topicQuestion(rule.topic))) >= this.threshold;
-        } catch (error) {
-            console.warn(`Placid skipped the rule "${rule.label}"`, error);
-            return false;
+    private async matchesAnyOneByOne(text: string): Promise<boolean> {
+        for (const rule of this.rules) {
+            try {
+                if (await this.matchesAny(text, [rule])) return true;
+            } catch (error) {
+                console.warn(`Placid skipped the rule "${rule.label}"`, error);
+            }
         }
+        return false;
     }
 }

@@ -4,7 +4,7 @@ import { D1OmniModel } from "../src/models/discriminative/d1OmniModel.ts";
 import type { ScoringSession } from "../src/models/modelTypes.ts";
 
 // These tests replace the private download/cache methods, so nothing touches the network or GPU.
-const fakeSession: ScoringSession = { score: async () => 0.5 };
+const fakeSession: ScoringSession = { score: async () => [0.5] };
 
 type TestableD1OmniModel = Pick<D1OmniModel, keyof D1OmniModel> & {
     modelFilesInBrowserCache: () => Promise<boolean>;

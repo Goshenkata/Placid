@@ -19,7 +19,7 @@ export type Model<Session> = {
 
 /** A loaded model that scores texts against rules, as many rules as you like per session. */
 export type ScoringSession = {
-    score(text: string, rule: string): Promise<number>; // higher = better match; the scale depends on the model
+    score(text: string, rules: string[]): Promise<number[]>; // one score per rule: higher = better match; the scale depends on the model
 };
 
 export interface LlmMessage {
