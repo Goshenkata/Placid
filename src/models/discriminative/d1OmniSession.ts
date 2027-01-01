@@ -1,5 +1,6 @@
 import type { PreTrainedTokenizer, Tensor } from "@huggingface/transformers";
 import type { ScoringSession } from "../modelTypes";
+import { escapeSpecialTokens } from "../specialTokens.ts";
 import { int64Tensor, paddedRows } from "../tensors.ts";
 
 /** Runs d1 once: its named input tensors in, one score per option (`logits`) out. */
@@ -99,10 +100,8 @@ export class D1OmniSession implements ScoringSession {
         return { ids, markers };
     }
 
-    /** Text -> token ids, with `<|name|>` escaped to `<¦name¦>` so page text can't fake a special token. */
     private tokenize(text: string): number[] {
-        const escaped = text.replace(/<\|([A-Za-z0-9_]+)\|>/g, "<¦$1¦>");
-        return Array.from(this.tokenizer(escaped, { add_special_tokens: false }).input_ids.data as BigInt64Array, Number);
+        return Array.from(this.tokenizer(escapeSpecialTokens(text), { add_special_tokens: false }).input_ids.data as BigInt64Array, Number);
     }
 
     /** Turns d1's two scores into a probability: 0.5 when they are equal, close to 1 when yes is far ahead. */

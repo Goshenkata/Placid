@@ -23,7 +23,7 @@ function fakeModel(scores: Record<string, number>) {
     };
 }
 
-test("asks D1 a single question per topic and ignores blank rules", async () => {
+test("asks the model a single question per topic and ignores blank rules", async () => {
     const model = fakeModel({});
     const rules = [rule("  "), rule("?"), rule(" wars "), rule("sports?"), rule("Is this text about music?")];
     await new DiscriminativePipeline(model, settingsWith(rules)).shouldHide("text");

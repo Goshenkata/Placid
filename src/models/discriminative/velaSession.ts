@@ -1,5 +1,6 @@
 import { type PreTrainedTokenizer, Tensor } from "@huggingface/transformers";
 import type { ScoringSession } from "../modelTypes";
+import { escapeSpecialTokens } from "../specialTokens.ts";
 import { int64Tensor, paddedRows } from "../tensors.ts";
 
 /** Runs vela once: its named input tensors in, one score per option (`logits`) out. */
@@ -67,19 +68,19 @@ export class VelaSession implements ScoringSession {
     }
 
     private tokenize(text: string): number[] {
-        return Array.from(this.tokenizer(text, { add_special_tokens: false }).input_ids.data as BigInt64Array, Number);
+        return Array.from(this.tokenizer(escapeSpecialTokens(text), { add_special_tokens: false }).input_ids.data as BigInt64Array, Number);
     }
 }
 
 /** One row per request. */
 function toTensors(requests: VelaRequest[]): Record<string, Tensor> {
-    const allOptions = requests.flatMap(({ options }) => options);
+    const optionCount = requests[0].options.length;
     return {
         input_ids: int64Tensor(paddedRows(requests.map(({ ids }) => ids))),
         attention_mask: int64Tensor(paddedRows(requests.map(({ ids }) => ids.map(() => 1)))), // 1 = look at this token
         q_pos: int64Tensor(requests.map(() => QUESTION_POSITION)),
         opt_pos: int64Tensor(requests.map(({ options }) => options)),
-        opt_mask: new Tensor("bool", allOptions.map(() => true), [requests.length, allOptions.length / requests.length]), // every option counts
+        opt_mask: new Tensor("bool", Array(requests.length * optionCount).fill(true), [requests.length, optionCount]), // every option counts
         pool_start: int64Tensor(requests.map(({ textStart }) => textStart)),
         pool_end: int64Tensor(requests.map(({ textEnd }) => textEnd)),
     };
