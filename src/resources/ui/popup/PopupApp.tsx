@@ -2,7 +2,7 @@ import { BrandMark } from "../components/BrandMark.tsx";
 import { ModelStatusCard } from "../components/ModelStatusCard.tsx";
 import { Switch } from "../components/Switch.tsx";
 import { usePlacidState } from "../hooks/usePlacidState.ts";
-import { openOptionsView, requestTabRescan } from "../uiState.ts";
+import { openOptionsView } from "../uiState.ts";
 import { PopupRuleList } from "./PopupRuleList.tsx";
 import { SiteStatusCard } from "./SiteStatusCard.tsx";
 
@@ -11,11 +11,11 @@ export function PopupApp() {
         settings,
         modelStatus,
         activeTab,
-        tabStats,
+        filteredCount,
         loadingModel,
         updateAndSaveSettings,
         triggerModelLoad,
-    } = usePlacidState({ pollTabStats: true });
+    } = usePlacidState({ pollFilteredCount: true });
 
     const isSitePaused = settings.pausedDomains.includes(activeTab.domain);
 
@@ -73,12 +73,11 @@ export function PopupApp() {
 
             <SiteStatusCard
                 activeTab={activeTab}
-                tabStats={tabStats}
+                filteredCount={filteredCount}
                 enabled={settings.enabled}
                 isSitePaused={isSitePaused}
                 modelState={modelStatus.state}
                 onTogglePause={handleTogglePauseSite}
-                onRescan={() => void requestTabRescan(activeTab.tabId)}
             />
 
             <PopupRuleList
@@ -89,7 +88,6 @@ export function PopupApp() {
                         ? prev.rules.map((rule) => rule.id === id ? { ...rule, label, topic } : rule)
                         : [{ id: crypto.randomUUID(), label, topic, enabled: true }, ...prev.rules],
                 }))}
-                matchesByRule={tabStats?.matchesByRule ?? {}}
                 onToggleRule={handleToggleRule}
             />
 

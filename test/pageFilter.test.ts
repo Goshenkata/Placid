@@ -165,6 +165,18 @@ test("a click reveals the whole hidden element, without opening the link inside"
     assert.equal(page.ownerDocument.location.hash, "#opened");
 });
 
+test("counts the texts that are hidden now", async (t) => {
+    const page = openFakePage("<p id='a'>bad things 1</p><p id='b'>bad things 2</p><p id='c'>good things</p>");
+    const filter = await filterPage(t, page, new FakePipeline());
+    assert.equal(filter.filteredCount, 2);
+
+    page.querySelector<HTMLElement>("#a")!.click(); // reveals it
+    assert.equal(filter.filteredCount, 1);
+
+    filter.stop();
+    assert.equal(filter.filteredCount, 0);
+});
+
 test("revealed content stays visible after the page changes", async (t) => {
     const page = openFakePage("<p>good things</p><p id='b'>bad things</p>");
     await filterPage(t, page, new FakePipeline());

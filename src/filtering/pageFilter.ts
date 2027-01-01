@@ -50,6 +50,11 @@ export class PageFilter {
         this.updateHidden();
     }
 
+    /** How many texts are hidden right now. */
+    get filteredCount(): number {
+        return this.fragments.filter((fragment) => this.isHidden(fragment)).length;
+    }
+
     private schedulePageRead(): void {
         this.pageReadTimer ??= setTimeout(() => {
             this.pageReadTimer = undefined;
@@ -133,8 +138,10 @@ export class PageFilter {
     };
 
     private updateHidden(): void {
-        this.blur.update(this.fragments, ({ element, text }) => {
-            return this.verdicts.get(text) === true && !isInsideAny(element, this.revealedElements);
-        });
+        this.blur.update(this.fragments, (fragment) => this.isHidden(fragment));
+    }
+
+    private isHidden({ element, text }: Fragment): boolean {
+        return this.verdicts.get(text) === true && !isInsideAny(element, this.revealedElements);
     }
 }
