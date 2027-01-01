@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Placid",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Context filtering with AI",
   "icons": {
     "128": "src/resources/icons/icon128.png"
