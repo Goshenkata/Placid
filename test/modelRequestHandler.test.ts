@@ -17,6 +17,7 @@ function fakeModel(failures = 0) {
             return state;
         },
         checkState: async () => state,
+        runsOnGpu: async () => true,
         load: async (onProgress?: (percent: number) => void): Promise<ScoringSession> => {
             model.loads++;
             state = "downloading";
@@ -62,6 +63,7 @@ test("reports each percent once, and ends with ready", async () => {
     const { handler, reports } = handlerFor();
     await handler.answer({ type: "placid:load-model" }, SETTINGS);
     assert.equal(reports.length, 3); // 10%, 100%, ready
+    assert.deepEqual(reports.map((report) => report.backend), ["unknown", "unknown", "webgpu"]);
     assert.equal(reports.at(-1)?.state, "ready");
 });
 

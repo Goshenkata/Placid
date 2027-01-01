@@ -60,7 +60,7 @@ export abstract class TransformersModel<Session> implements Model<Session> {
         }
     }
 
-    protected runsOnGpu(): Promise<boolean> {
+    runsOnGpu(): Promise<boolean> {
         return TransformersModel.machineHasGpu();
     }
 
