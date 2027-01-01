@@ -6,6 +6,7 @@ import {
     type PretrainedConfig,
     type ProgressInfo,
 } from "@huggingface/transformers";
+import { withoutFirefoxGpuWait } from "../../utils/firefoxGpuWait.ts";
 import { TransformersModel } from "../transformersModel.ts";
 import { EmbeddingSession } from "./embeddingSession.ts";
 
@@ -14,6 +15,7 @@ export class EmbeddingModel extends TransformersModel<EmbeddingSession> {
     private static readonly REPO = "onnx-community/embeddinggemma-2-ONNX";
     private static readonly DTYPE = "q4"; // 4-bit weights, 0.17 GB
     private static readonly MAX_TOKENS = 2048; // the model reads up to 8192, but long inputs cost GPU memory
+    private static readonly MAX_INPUTS_PER_RUN = 8; // more per run hardly save time
 
     /** The model's config.json from its Hugging Face repo (not Placid's settings). */
     private modelRepoConfig: PretrainedConfig | null = null;
@@ -37,7 +39,12 @@ export class EmbeddingModel extends TransformersModel<EmbeddingSession> {
             progress_callback: (info: ProgressInfo) => this.reportProgress("model", info),
         });
         this.loadedModels.push(model);
-        return new EmbeddingSession((inputs) => model(inputs), tokenizer, EmbeddingModel.MAX_TOKENS);
+        return new EmbeddingSession(
+            (inputs) => withoutFirefoxGpuWait(() => model(inputs)),
+            tokenizer,
+            EmbeddingModel.MAX_TOKENS,
+            EmbeddingModel.MAX_INPUTS_PER_RUN,
+        );
     }
 
     /** The repo's config.json minus vision and audio, so their files are never downloaded. */

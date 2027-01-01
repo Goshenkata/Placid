@@ -1,7 +1,9 @@
 import type { PreTrainedTokenizer, Tensor } from "@huggingface/transformers";
+import { CallBatcher } from "../callBatcher.ts";
 import type { ScoringSession } from "../modelTypes";
+import { int64Tensor, paddedRows } from "../tensors.ts";
 
-/** Runs the embedding model once: tokenized input in, its vector out. */
+/** Runs the embedding model once: tokenized inputs in, one vector per input out. */
 export type EmbeddingForward = (inputs: Record<string, Tensor>) => Promise<{ sentence_embedding: Tensor }>;
 
 /** A loaded EmbeddingGemma 2 that scores texts against rules. Get one from EmbeddingModel.load(). */
@@ -24,12 +26,14 @@ export class EmbeddingSession implements ScoringSession {
     private readonly forward: EmbeddingForward;
     private readonly tokenizer: PreTrainedTokenizer;
     private readonly maxTokens: number; // longest input we send the model
+    private readonly batcher: CallBatcher<number[], Float32Array>; // token ids -> their vector
     private readonly vectorCache = new Map<string, Promise<Float32Array>>(); // model input -> its vector
 
-    constructor(forward: EmbeddingForward, tokenizer: PreTrainedTokenizer, maxTokens: number) {
+    constructor(forward: EmbeddingForward, tokenizer: PreTrainedTokenizer, maxTokens: number, maxInputsPerRun: number) {
         this.forward = forward;
         this.tokenizer = tokenizer;
         this.maxTokens = maxTokens;
+        this.batcher = new CallBatcher((inputs) => this.embedTogether(inputs), maxInputsPerRun);
     }
 
     /** Cosine similarity of the text and each rule, -1 to 1; throws if any of them is too long. */
@@ -67,16 +71,26 @@ export class EmbeddingSession implements ScoringSession {
         return vector;
     }
 
-    /** Runs the model and scales its vector to length 1. */
     private async computeVector(kind: "Rule" | "Text", modelInput: string): Promise<Float32Array> {
-        const inputs = this.tokenizer(modelInput);
-        const tokenCount: number = inputs.input_ids.dims.at(-1)!; // dims is [batch, tokens]
-        if (tokenCount > this.maxTokens) {
-            throw new Error(`${kind} is ${tokenCount} tokens with its prefix; the embedding model accepts at most ${this.maxTokens}.`);
+        const tokenIds = Array.from(this.tokenizer(modelInput).input_ids.data as BigInt64Array, Number);
+        if (tokenIds.length > this.maxTokens) {
+            throw new Error(`${kind} is ${tokenIds.length} tokens with its prefix; the embedding model accepts at most ${this.maxTokens}.`);
         }
-        const { sentence_embedding } = await this.forward(inputs);
-        const values = sentence_embedding.data as Float32Array;
-        const magnitude = Math.hypot(...values);
-        return values.map((value) => value / magnitude);
+        return this.batcher.call(tokenIds);
     }
+
+    /** Embeds several inputs in one run and scales each vector to length 1. */
+    private async embedTogether(inputs: number[][]): Promise<Float32Array[]> {
+        const { sentence_embedding } = await this.forward({
+            input_ids: int64Tensor(paddedRows(inputs)),
+            attention_mask: int64Tensor(paddedRows(inputs.map((tokenIds) => tokenIds.map(() => 1)))), // 1 = look at this token
+        });
+        const vectors = sentence_embedding.tolist() as number[][];
+        return vectors.map(toLengthOne);
+    }
+}
+
+function toLengthOne(vector: number[]): Float32Array {
+    const magnitude = Math.hypot(...vector);
+    return Float32Array.from(vector, (value) => value / magnitude);
 }
