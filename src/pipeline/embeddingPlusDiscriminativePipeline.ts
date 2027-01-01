@@ -5,7 +5,7 @@ import type { Pipeline } from "./pipeline.ts";
 import { topicConfidence } from "./topicConfidence.ts";
 
 /** Below this confidence the text is surely not about the topic. A bit cautious, because the decision model never sees these texts. */
-const SURE_MISMATCH = 0.1;
+const SURE_MISMATCH = 0.2;
 
 /** From this confidence on the text is surely about the topic. */
 const SURE_MATCH = 0.98;
