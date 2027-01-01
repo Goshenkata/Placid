@@ -7,6 +7,9 @@ import { HIDDEN_ATTRIBUTE, isBlurredTextClicked, isBlurredWith, PageBlur } from 
 /** Pages often change many times in a row, so we wait this long and handle the changes together. */
 const PAGE_CHANGE_DELAY_MS = 200;
 
+/** Enough to keep the next texts waiting while the model judges a group of them. */
+const MAX_TEXTS_IN_JUDGMENT = 16;
+
 /** Hides the bad content of a page, and keeps doing so while the page changes. */
 export class PageFilter {
     private readonly root: Element;
@@ -17,10 +20,10 @@ export class PageFilter {
 
     private fragments: Fragment[] = []; // what is on the page now
     private readonly verdicts = new Map<string, boolean>(); // cache: text -> should it be hidden?
+    private readonly textsInJudgment = new Set<string>(); // sent to the pipeline, no answer yet
     private readonly revealedElements = new WeakSet<Element>(); // clicked by the user, never hidden again
     private readonly partlyRevealedBlocks = new WeakSet<Element>(); // blocks where the user revealed a piece
     private isRunning = false;
-    private isJudging = false;
     private pageReadTimer: ReturnType<typeof setTimeout> | undefined;
 
     constructor(root: Element, pipeline: Pipeline) {
@@ -60,7 +63,7 @@ export class PageFilter {
         this.keepRevealedBlocksVisible(textsBefore);
         this.keepIgnoredTextsVisible();
         this.updateHidden(); // texts we already know are hidden right away
-        void this.judgeNewTexts();
+        this.judgeNewTexts();
     }
 
     /** When a block changes after a reveal, its pieces get new texts. Those count as good, so what the user is reading stays visible. */
@@ -77,22 +80,26 @@ export class PageFilter {
         }
     }
 
-    /** Judges one text at a time, top to bottom, hiding as it goes. */
-    private async judgeNewTexts(): Promise<void> {
-        if (this.isJudging) return; // the running loop will pick up the new fragments
-        this.isJudging = true;
-        let next = this.firstUnjudgedFragment();
-        while (next) {
-            this.verdicts.set(next.text, await this.judge(next.text));
-            if (!this.isRunning) break; // stopped while the model was working
-            this.updateHidden();
-            next = this.firstUnjudgedFragment();
+    /** Judges several texts at a time, top to bottom, hiding as the answers come in. */
+    private judgeNewTexts(): void {
+        while (this.textsInJudgment.size < MAX_TEXTS_IN_JUDGMENT) {
+            const text = this.firstUnjudgedText();
+            if (text === undefined) return;
+            void this.judgeAndHide(text);
         }
-        this.isJudging = false;
     }
 
-    private firstUnjudgedFragment(): Fragment | undefined {
-        return this.fragments.find((fragment) => !this.verdicts.has(fragment.text));
+    private firstUnjudgedText(): string | undefined {
+        return this.fragments.find(({ text }) => !this.verdicts.has(text) && !this.textsInJudgment.has(text))?.text;
+    }
+
+    private async judgeAndHide(text: string): Promise<void> {
+        this.textsInJudgment.add(text);
+        this.verdicts.set(text, await this.judge(text));
+        this.textsInJudgment.delete(text);
+        if (!this.isRunning) return; // stopped while the model was working
+        this.updateHidden();
+        this.judgeNewTexts();
     }
 
     /** If the pipeline fails on a text, the text stays visible. */

@@ -22,6 +22,8 @@ export class D1OmniModel extends TransformersModel<D1OmniSession> {
     private static readonly FAST_GPU_REPO = "Goshenkata/d1-omni-600M-ONNX-fast";
     /** Longest request we send d1, in tokens. d1 reads up to 16384, but long texts run the GPU out of memory. */
     private static readonly MAX_TOKENS = 2048;
+    /** More texts per run hardly save time. The CPU gains nothing from it, so there each text gets its answer sooner alone. */
+    private static readonly MAX_TEXTS_PER_RUN = { gpu: 8, cpu: 1 };
 
     /** d1's config.json from its Hugging Face repo (not Placid's settings). */
     private modelRepoConfig: PretrainedConfig | null = null;
@@ -76,6 +78,7 @@ export class D1OmniModel extends TransformersModel<D1OmniSession> {
             D1OmniModel.MAX_TOKENS,
             // d1 keeps one temperature per question type and option count; ours is yes/no with 2 options.
             d1Fields.temperatures?.["noul:2"] ?? d1Fields.temperatures?.["noul"] ?? 1,
+            (await this.runsOnGpu()) ? D1OmniModel.MAX_TEXTS_PER_RUN.gpu : D1OmniModel.MAX_TEXTS_PER_RUN.cpu,
         );
     }
 

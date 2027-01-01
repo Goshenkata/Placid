@@ -65,17 +65,35 @@ test("never hides the whole page", async (t) => {
     assert.deepEqual(hiddenIds(page), ["a", "b"]);
 });
 
-test("judges top to bottom and hides each text before judging the next", async (t) => {
+test("hides each bad text as soon as its own answer comes", async (t) => {
     const page = openFakePage("<p id='a'>bad things 1</p><p id='b'>good things</p><p id='c'>bad things 2</p>");
-    const hiddenBeforeEachText: Record<string, string[]> = {};
+    const answers: Record<string, () => void> = {};
     await filterPage(t, page, {
-        shouldHide: async (text) => {
-            hiddenBeforeEachText[text] = hiddenIds(page);
-            return text.includes("bad");
+        shouldHide: (text) => new Promise((resolve) => (answers[text] = () => resolve(text.includes("bad")))),
+    });
+    assert.deepEqual(hiddenIds(page), []);
+
+    answers["bad things 2"]();
+    await wait(0);
+    assert.deepEqual(hiddenIds(page), ["c"]);
+});
+
+test("judges top to bottom, with a limited number of texts at a time", async (t) => {
+    const texts = Array.from({ length: 20 }, (_, i) => `good things ${i}`);
+    const page = openFakePage(texts.map((text) => `<p>${text}</p>`).join(""));
+    const askedTexts: string[] = [];
+    const answers: (() => void)[] = [];
+    await filterPage(t, page, {
+        shouldHide: (text) => {
+            askedTexts.push(text);
+            return new Promise((resolve) => answers.push(() => resolve(false)));
         },
     });
-    assert.deepEqual(hiddenBeforeEachText, { "bad things 1": [], "good things": ["a"], "bad things 2": ["a"] });
-    assert.deepEqual(hiddenIds(page), ["a", "c"]);
+    assert.deepEqual(askedTexts, texts.slice(0, 16));
+
+    answers[0]();
+    await wait(0);
+    assert.deepEqual(askedTexts, texts.slice(0, 17));
 });
 
 test("after a page change, judges only texts it has not seen", async (t) => {
@@ -263,10 +281,14 @@ test("pieces that were not judged yet are still judged after a reveal", async (t
     const pipeline = new FakePipeline();
     await filterPage(t, page, {
         shouldHide: async (text) => {
-            if (text === LONG_GOOD_TEXT) link.click(); // the user is faster than the model
+            if (text === `${LONG_BAD_TEXT}!`) {
+                await wait(10);
+                link.click(); // the user is faster than the model
+            }
             return pipeline.shouldHide(text);
         },
     });
+    await wait(20);
     assert.deepEqual(blurredTexts(), [`${LONG_BAD_TEXT}!`]);
 });
 

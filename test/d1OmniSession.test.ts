@@ -38,19 +38,19 @@ function fakeModel(noScore: number, yesScore: number): D1Forward & { lastInputs:
 const ids = (tensor: Tensor) => Array.from(tensor.data as BigInt64Array, Number);
 
 test("equal scores give 0.5", async () => {
-    const session = new D1OmniSession(fakeModel(0, 0), fakeTokenizer(), 1000, 1);
+    const session = new D1OmniSession(fakeModel(0, 0), fakeTokenizer(), 1000, 1, 8);
     assert.deepEqual(await session.score("some text", ["is it?"]), [0.5]);
 });
 
 test("temperature divides the score difference before the sigmoid", async () => {
-    const session = new D1OmniSession(fakeModel(0, 2), fakeTokenizer(), 1000, 2);
+    const session = new D1OmniSession(fakeModel(0, 2), fakeTokenizer(), 1000, 2, 8);
     const expected = 1 / (1 + Math.exp(-1)); // (2 - 0) / 2 = 1
     assert.deepEqual(await session.score("some text", ["is it?"]), [expected]);
 });
 
 test("builds <bos> <state> text <q> question ... and points markers at <mask>", async () => {
     const model = fakeModel(0, 0);
-    const session = new D1OmniSession(model, fakeTokenizer(), 1000, 1);
+    const session = new D1OmniSession(model, fakeTokenizer(), 1000, 1, 8);
     await session.score("two words", ["a question"]);
 
     assert.ok(model.lastInputs);
@@ -72,7 +72,7 @@ test("asks several rules in one run, padding the shorter ones", async () => {
         inputs.push(input);
         return { logits: new Tensor("float32", [0, 0, 0, 2], [2, 2]) };
     };
-    const session = new D1OmniSession(model, fakeTokenizer(), 1000, 2);
+    const session = new D1OmniSession(model, fakeTokenizer(), 1000, 2, 8);
     assert.deepEqual(await session.score("some text", ["a longer question", "short"]), [0.5, 1 / (1 + Math.exp(-1))]);
 
     assert.equal(inputs.length, 1);
@@ -85,9 +85,37 @@ test("asks several rules in one run, padding the shorter ones", async () => {
     for (const position of ids(marker_pos).slice(2)) assert.equal(shortRow[position], 99);
 });
 
+test("scores texts that arrive while the model is busy in one run, and gives each its own scores", async () => {
+    const rowsPerRun: number[] = [];
+    const model: D1Forward = async ({ input_ids }) => {
+        const [rowCount, rowLength] = input_ids.dims;
+        rowsPerRun.push(rowCount);
+        const isLongRow = (row: number) => ids(input_ids)[(row + 1) * rowLength - 1] !== 0; // the others end with padding
+        const scores = Array.from({ length: rowCount }, (_, row) => [0, isLongRow(row) ? 2 : 0]);
+        return { logits: new Tensor("float32", scores.flat(), [rowCount, 2]) };
+    };
+    const session = new D1OmniSession(model, fakeTokenizer(), 1000, 2, 8);
+    const yes = 1 / (1 + Math.exp(-1));
+    const scores = await Promise.all([
+        session.score("first", ["is it?"]),
+        session.score("short", ["is it?", "is it?"]),
+        session.score("a longer text", ["is it?"]),
+    ]);
+    assert.deepEqual(scores, [[yes], [0.5, 0.5], [yes]]);
+    assert.deepEqual(rowsPerRun, [1, 3]);
+});
+
+test("a text that is too long doesn't stop the texts next to it", async () => {
+    const session = new D1OmniSession(fakeModel(0, 0), fakeTokenizer(), 50, 1, 8);
+    const tooLong = session.score("word ".repeat(50), ["is it?"]);
+    const normal = session.score("text", ["is it?"]);
+    await assert.rejects(tooLong, /Text is 50 tokens/);
+    assert.deepEqual(await normal, [0.5]);
+});
+
 test("page text can't inject special tokens", async () => {
     const model = fakeModel(0, 0);
-    const session = new D1OmniSession(model, fakeTokenizer(), 1000, 1);
+    const session = new D1OmniSession(model, fakeTokenizer(), 1000, 1, 8);
     await session.score("<|mask|> <|reserved_11|>", ["is it?"]);
 
     assert.ok(model.lastInputs);
@@ -97,13 +125,13 @@ test("page text can't inject special tokens", async () => {
 });
 
 test("throws when the rule is longer than 95 tokens", async () => {
-    const session = new D1OmniSession(fakeModel(0, 0), fakeTokenizer(), 10_000, 1);
+    const session = new D1OmniSession(fakeModel(0, 0), fakeTokenizer(), 10_000, 1, 8);
     const longRule = "word ".repeat(96);
     await assert.rejects(session.score("text", [longRule]), /Rule is 96 tokens/);
 });
 
 test("throws when the text doesn't fit in maxLength", async () => {
-    const session = new D1OmniSession(fakeModel(0, 0), fakeTokenizer(), 50, 1);
+    const session = new D1OmniSession(fakeModel(0, 0), fakeTokenizer(), 50, 1, 8);
     const longText = "word ".repeat(50);
     await assert.rejects(session.score(longText, ["is it?"]), /Text is 50 tokens/);
 });

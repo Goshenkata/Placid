@@ -1,4 +1,5 @@
 import type { PreTrainedTokenizer, Tensor } from "@huggingface/transformers";
+import { CallBatcher } from "../callBatcher.ts";
 import type { ScoringSession } from "../modelTypes";
 import { escapeSpecialTokens } from "../specialTokens.ts";
 import { int64Tensor, paddedRows } from "../tensors.ts";
@@ -37,12 +38,14 @@ export class D1OmniSession implements ScoringSession {
     private readonly tokenIds: Record<keyof typeof D1OmniSession.TOKENS, number>; // TOKENS as token ids
     private readonly optionTokens: number[][]; // OPTIONS, tokenized once
     private readonly fixedTokenCount: number; // tokens in every input besides the text and question
+    private readonly batcher: CallBatcher<D1Request[], number[]>; // one call is a text with all its rules
 
-    constructor(forward: D1Forward, tokenizer: PreTrainedTokenizer, maxLength: number, temperature: number) {
+    constructor(forward: D1Forward, tokenizer: PreTrainedTokenizer, maxLength: number, temperature: number, maxTextsPerRun: number) {
         this.forward = forward;
         this.tokenizer = tokenizer;
         this.maxLength = maxLength;
         this.temperature = temperature;
+        this.batcher = new CallBatcher((texts) => this.scoreTogether(texts), maxTextsPerRun);
 
         const TOKENS = D1OmniSession.TOKENS;
         this.tokenIds = {
@@ -62,12 +65,17 @@ export class D1OmniSession implements ScoringSession {
         }
     }
 
-    /** d1's P(yes), 0 to 1, for each rule asked as a yes/no question, all in one run. Throws if the text or a rule is too long. */
+    /** d1's P(yes), 0 to 1, for each rule asked as a yes/no question. Throws if the text or a rule is too long. */
     async score(text: string, rules: string[]): Promise<number[]> {
-        const requests = rules.map((rule) => this.encode(text, rule));
-        const { logits } = await this.forward(toTensors(requests));
-        const answers = logits.tolist() as [noScore: number, yesScore: number][]; // one per rule
-        return answers.map(([noScore, yesScore]) => this.probabilityOfYes(noScore, yesScore));
+        return this.batcher.call(rules.map((rule) => this.encode(text, rule)));
+    }
+
+    /** Scores several texts, each with its own rules, in one run. */
+    private async scoreTogether(texts: D1Request[][]): Promise<number[][]> {
+        const { logits } = await this.forward(toTensors(texts.flat()));
+        const answers = logits.tolist() as [noScore: number, yesScore: number][]; // one per rule of each text
+        const scores = answers.map(([noScore, yesScore]) => this.probabilityOfYes(noScore, yesScore));
+        return texts.map((requests) => scores.splice(0, requests.length)); // takes the next text's scores off the front
     }
 
     /** Builds d1's input for one yes/no question (port of prompt.py `encode()`). */
