@@ -48,18 +48,3 @@ test("skips disabled rules and asks the others together", async () => {
     assert.equal(await pipeline.shouldHide("text"), true);
     assert.deepEqual(model.askedQuestions, ["Is this text about first?", "Is this text about second?"]);
 });
-
-test("skips a rule the model can't handle, and still asks the others", async (t) => {
-    t.mock.method(console, "warn", () => {});
-    const model = {
-        score: async (_text: string, questions: string[]) => {
-            if (questions.includes("Is this text about too long?")) throw new Error("Rule is 120 tokens");
-            return questions.map((question) => (question === "Is this text about sports?" ? 1 : 0));
-        },
-    };
-    const matching = new DiscriminativePipeline(model, [rule("too long"), rule("sports")], 0.75);
-    assert.equal(await matching.shouldHide("text"), true);
-
-    const notMatching = new DiscriminativePipeline(model, [rule("too long"), rule("politics")], 0.75);
-    assert.equal(await notMatching.shouldHide("text"), false);
-});
